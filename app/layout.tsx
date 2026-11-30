@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { KrisaFloatingWidget } from "@/components/KrisaFloatingWidget";
 
 export const metadata: Metadata = {
   title: "MYP 3 Activity Hub • International GoldStars School",
@@ -18,7 +19,10 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen font-sans">
         <ThemeProvider>
-          <LanguageProvider>{children}</LanguageProvider>
+          <LanguageProvider>
+            {children}
+            <KrisaFloatingWidget />
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

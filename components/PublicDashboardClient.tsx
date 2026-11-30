@@ -8,6 +8,7 @@ import {
   BookMarked,
   BookOpen,
   BookOpenCheck,
+  Bot,
   Calendar,
   CalendarDays,
   CalendarX2,
@@ -275,6 +276,14 @@ export function PublicDashboardClient({
             >
               <BookMarked className="h-4 w-4" />
               <span>{t.navHomework}</span>
+            </Link>
+
+            <Link
+              href="/krisa"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 sm:text-sm"
+            >
+              <Bot className="h-4 w-4" />
+              <span>{t.navKrisa}</span>
             </Link>
 
             <Link

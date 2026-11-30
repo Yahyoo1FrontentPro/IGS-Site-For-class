@@ -13,6 +13,7 @@ export const TRANSLATIONS = {
     navSchedule: "Schedule",
     navRulesDuty: "Rules & Duty",
     navHomework: "Homework",
+    navKrisa: "Krisa AI",
     navReportAbsence: "Report Absence",
     navReport: "Report",
     navTvMode: "TV Mode",
@@ -277,6 +278,25 @@ export const TRANSLATIONS = {
     incHistoryTitle: "Recorded Incidents History",
     incFilterAll: "All",
     incEmpty: "No teacher no-shows or cancelled classes recorded yet.",
+
+    // Krisa AI
+    krisaTitle: "Krisa AI",
+    krisaSubtitle: "MYP 3 Study Buddy & All-Topics Chat",
+    krisaMiniSubtitle: "Homework, school & student life",
+    krisaNewChat: "New Chat",
+    krisaWelcomeTitle: "Hey! I'm Krisa — your MYP 3 AI buddy )))",
+    krisaWelcomeDesc:
+      "Ask me anything! I can explain school lessons & homework step-by-step, quiz you before tests, or just chat about student life, games, music, coding, and whatever is on your mind.",
+    krisaPlaceholder: "Ask Krisa about homework, school, or anything...",
+    krisaThinking: "Krisa is typing...",
+    krisaErrorGeneric: "Krisa couldn't respond right now. Please try again!",
+    krisaSuggestions: [
+      "What homework do we have right now?",
+      "Explain a Math topic step-by-step",
+      "Let's chat about student life )))",
+      "Quiz me on IB MYP 3 Science!",
+      "Give me tips to get 1st place & Alpen Gold!",
+    ],
   },
   ru: {
     siteTitle: "International GoldStars School • Портал MYP 3",
@@ -290,6 +310,7 @@ export const TRANSLATIONS = {
     navSchedule: "Расписание",
     navRulesDuty: "Правила и дежурные",
     navHomework: "Домашние задания",
+    navKrisa: "ИИ Krisa",
     navReportAbsence: "Не смогу прийти",
     navReport: "Отчёт",
     navTvMode: "ТВ-режим",
@@ -554,6 +575,25 @@ export const TRANSLATIONS = {
     incHistoryTitle: "История записей",
     incFilterAll: "Все",
     incEmpty: "Записей о неявках учителей или отменённых уроках пока нет.",
+
+    // Krisa AI
+    krisaTitle: "Krisa AI",
+    krisaSubtitle: "Учебный помощник MYP 3 и чат на любые темы",
+    krisaMiniSubtitle: "ДЗ, учёба и школьная жизнь",
+    krisaNewChat: "Новый чат",
+    krisaWelcomeTitle: "Привет! Я Krisa — твой ИИ-помощник MYP 3 )))",
+    krisaWelcomeDesc:
+      "Спрашивай о чём угодно! Могу шаг за шагом объяснить домашку и сложные темы, подготовить к тесту или просто поболтать о школьной жизни, играх, фильмах, кодинге и жизни.",
+    krisaPlaceholder: "Напиши Krisa про ДЗ, учёбу или что угодно...",
+    krisaThinking: "Krisa печатает...",
+    krisaErrorGeneric: "Krisa не смогла ответить прямо сейчас. Попробуй ещё раз!",
+    krisaSuggestions: [
+      "Какие у нас сейчас домашние задания?",
+      "Объясни тему по математике простыми словами",
+      "Давай просто поболтаем про школьную жизнь )))",
+      "Устрой мне мини-тест по Science!",
+      "Как занять 1-е место и выиграть Alpen Gold?",
+    ],
   },
 } as const;
 
