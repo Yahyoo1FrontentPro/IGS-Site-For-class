@@ -178,6 +178,8 @@ function buildSystemInstruction(input: {
   username?: string | null;
   lang?: "en" | "ru";
   mode?: ArniSkillMode;
+  topicTitle?: string | null;
+  topicCategory?: string | null;
   isGroupChat?: boolean;
   homework: HomeworkAssignment[];
   dataset?: HubDataset | null;
@@ -185,6 +187,13 @@ function buildSystemInstruction(input: {
   const studentLine = input.username
     ? `You are currently talking with @${input.username} from International GoldStars School (MYP 3).`
     : "You are talking with a student from International GoldStars School (MYP 3).";
+
+  const topicLine =
+    input.topicTitle && input.topicTitle.trim().length > 0
+      ? `CURRENT CHAT TOPIC: "${input.topicTitle.trim()}"${
+          input.topicCategory ? ` (Category: ${input.topicCategory})` : ""
+        }. Keep your answers especially tailored and helpful for this topic unless the student changes subject.`
+      : "";
 
   const langHint =
     input.lang === "ru"
@@ -198,6 +207,7 @@ function buildSystemInstruction(input: {
   return [
     "You are Arni (Arni AI) — the super-smart, witty, friendly AI tutor, classmate, and assistant for International GoldStars School (IB MYP 3, Class Leaders: Yahyo & Fazliya).",
     studentLine,
+    topicLine,
     langHint,
     groupHint,
     "",
@@ -239,6 +249,8 @@ export async function askArni(input: {
   username?: string | null;
   lang?: "en" | "ru";
   mode?: ArniSkillMode;
+  topicTitle?: string | null;
+  topicCategory?: string | null;
   isGroupChat?: boolean;
   homework: HomeworkAssignment[];
   dataset?: HubDataset | null;
@@ -248,6 +260,8 @@ export async function askArni(input: {
     username: input.username,
     lang: input.lang,
     mode: input.mode,
+    topicTitle: input.topicTitle,
+    topicCategory: input.topicCategory,
     isGroupChat: input.isGroupChat,
     homework: input.homework,
     dataset: input.dataset,

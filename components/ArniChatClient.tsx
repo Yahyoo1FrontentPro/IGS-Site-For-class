@@ -1,41 +1,173 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BookMarked,
   BookOpen,
   Bot,
   Brain,
+  Check,
+  Copy,
+  Edit3,
   FileEdit,
   HelpCircle,
   Loader2,
   LogIn,
+  Menu,
   MessageCircle,
-  RotateCcw,
+  MessageSquarePlus,
+  Plus,
+  Search,
   Send,
   Sparkles,
+  Trash2,
   User,
+  X,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 import { ArniSkillMode } from "@/lib/arni";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
-import { useHideOnMobileScroll } from "@/lib/useHideOnMobileScroll";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
-  model?: string;
+  createdAt: string;
+}
+
+type TopicCategoryKey =
+  | "general"
+  | "science"
+  | "math"
+  | "english"
+  | "design"
+  | "ins"
+  | "languages"
+  | "life";
+
+interface ArniChatThread {
+  id: string;
+  title: string;
+  isAutoTitled: boolean;
+  category: TopicCategoryKey;
+  mode: ArniSkillMode;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface ArniChatClientProps {
   sessionUser: SessionUser | null;
 }
 
-const STORAGE_KEY = "igs-myp3-arni-chat-v1";
+const TOPIC_CATEGORIES: {
+  key: TopicCategoryKey;
+  emoji: string;
+  labelEn: string;
+  labelRu: string;
+  badgeCls: string;
+}[] = [
+  {
+    key: "general",
+    emoji: "✨",
+    labelEn: "General",
+    labelRu: "Общее",
+    badgeCls:
+      "bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300",
+  },
+  {
+    key: "science",
+    emoji: "🧬",
+    labelEn: "Science",
+    labelRu: "Science",
+    badgeCls:
+      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300",
+  },
+  {
+    key: "math",
+    emoji: "📐",
+    labelEn: "Mathematics",
+    labelRu: "Математика",
+    badgeCls:
+      "bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300",
+  },
+  {
+    key: "english",
+    emoji: "📖",
+    labelEn: "English",
+    labelRu: "Английский",
+    badgeCls:
+      "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300",
+  },
+  {
+    key: "design",
+    emoji: "💻",
+    labelEn: "Design & IT",
+    labelRu: "Дизайн и IT",
+    badgeCls:
+      "bg-cyan-100 text-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-300",
+  },
+  {
+    key: "ins",
+    emoji: "🌍",
+    labelEn: "I&S",
+    labelRu: "История / I&S",
+    badgeCls:
+      "bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300",
+  },
+  {
+    key: "languages",
+    emoji: "🗣️",
+    labelEn: "Languages",
+    labelRu: "Языки",
+    badgeCls:
+      "bg-pink-100 text-pink-700 dark:bg-pink-950/70 dark:text-pink-300",
+  },
+  {
+    key: "life",
+    emoji: "💬",
+    labelEn: "Student Life",
+    labelRu: "Школьная жизнь",
+    badgeCls:
+      "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300",
+  },
+];
+
+function getCategoryMeta(key: TopicCategoryKey) {
+  return (
+    TOPIC_CATEGORIES.find((c) => c.key === key) ?? TOPIC_CATEGORIES[0]
+  );
+}
+
+function createEmptyThread(opts?: {
+  title?: string;
+  category?: TopicCategoryKey;
+  mode?: ArniSkillMode;
+  untitledLabel?: string;
+}): ArniChatThread {
+  const now = new Date().toISOString();
+  const customTitle = opts?.title?.trim();
+  return {
+    id: `thread-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: customTitle || opts?.untitledLabel || "New Topic Chat",
+    isAutoTitled: !customTitle,
+    category: opts?.category ?? "general",
+    mode: opts?.mode ?? "general",
+    messages: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function autoTitleFromMessage(text: string): string {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= 42) return cleaned;
+  return `${cleaned.slice(0, 42).trim()}...`;
+}
 
 function renderInline(line: string) {
   const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -51,7 +183,7 @@ function renderInline(line: string) {
       return (
         <code
           key={idx}
-          className="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[0.88em] dark:bg-white/15"
+          className="rounded-md bg-slate-900/10 px-1.5 py-0.5 font-mono text-[0.86em] dark:bg-white/15"
         >
           {tok.slice(1, -1)}
         </code>
@@ -62,7 +194,6 @@ function renderInline(line: string) {
 }
 
 function renderFormattedText(text: string) {
-  // Handle fenced code blocks ```...``` and markdown-lite lines
   const blocks = text.split(/(```[\s\S]*?```)/g);
   return blocks.map((block, bIdx) => {
     if (block.startsWith("```") && block.endsWith("```")) {
@@ -70,7 +201,7 @@ function renderFormattedText(text: string) {
       return (
         <pre
           key={bIdx}
-          className="my-2 overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-xs text-slate-100 dark:bg-black/60"
+          className="my-2.5 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs leading-relaxed text-slate-100 shadow-inner"
         >
           <code>{inner}</code>
         </pre>
@@ -84,23 +215,37 @@ function renderFormattedText(text: string) {
           const trimmed = line.trim();
           if (trimmed.startsWith("### ")) {
             return (
-              <p key={lIdx} className="mt-2 font-black text-indigo-700 dark:text-indigo-300">
+              <p
+                key={lIdx}
+                className="mt-3 mb-1 text-sm font-black text-indigo-700 dark:text-indigo-300"
+              >
                 {renderInline(trimmed.slice(4))}
               </p>
             );
           }
           if (trimmed.startsWith("## ")) {
             return (
-              <p key={lIdx} className="mt-2 text-base font-black">
+              <p key={lIdx} className="mt-3 mb-1 text-base font-black">
                 {renderInline(trimmed.slice(3))}
               </p>
             );
           }
           if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
             return (
-              <div key={lIdx} className="flex items-start gap-2 pl-1">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60" />
+              <div key={lIdx} className="my-0.5 flex items-start gap-2 pl-1">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500 dark:bg-indigo-400" />
                 <span>{renderInline(trimmed.slice(2))}</span>
+              </div>
+            );
+          }
+          const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+          if (numMatch) {
+            return (
+              <div key={lIdx} className="my-1 flex items-start gap-2 pl-1">
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-[11px] font-black text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                  {numMatch[1]}
+                </span>
+                <span>{renderInline(numMatch[2])}</span>
               </div>
             );
           }
@@ -118,14 +263,115 @@ function renderFormattedText(text: string) {
 
 export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
   const { lang, t } = useLanguage();
-  const hideHeaderOnMobile = useHideOnMobileScroll();
+  const storageKey = `igs-myp3-arni-threads-v2-${
+    sessionUser?.username?.toLowerCase() ?? "guest"
+  }`;
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [skillMode, setSkillMode] = useState<ArniSkillMode>("general");
+  const [threads, setThreads] = useState<ArniChatThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string>("");
+  const [hydrated, setHydrated] = useState(false);
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [chatSearch, setChatSearch] = useState("");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+
+  // Create Topic Modal state
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [newTopicTitle, setNewTopicTitle] = useState("");
+  const [newTopicCategory, setNewTopicCategory] =
+    useState<TopicCategoryKey>("general");
+
+  // Rename state
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  // Hydrate threads from localStorage (migrating any legacy single-chat messages)
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ArniChatThread[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setThreads(parsed);
+          setActiveThreadId(parsed[0].id);
+          setHydrated(true);
+          return;
+        }
+      }
+
+      // Migrate legacy single chat if present
+      const legacyRaw = window.localStorage.getItem("igs-myp3-arni-chat-v1");
+      if (legacyRaw) {
+        const legacyMsgs = JSON.parse(legacyRaw) as {
+          id: string;
+          role: "user" | "assistant";
+          text: string;
+        }[];
+        if (Array.isArray(legacyMsgs) && legacyMsgs.length > 0) {
+          const migrated = createEmptyThread({
+            title: autoTitleFromMessage(legacyMsgs[0].text),
+            category: "general",
+          });
+          migrated.messages = legacyMsgs.map((m) => ({
+            ...m,
+            createdAt: new Date().toISOString(),
+          }));
+          setThreads([migrated]);
+          setActiveThreadId(migrated.id);
+          setHydrated(true);
+          return;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const initial = createEmptyThread({ untitledLabel: "New Topic Chat" });
+    setThreads([initial]);
+    setActiveThreadId(initial.id);
+    setHydrated(true);
+  }, [storageKey]);
+
+  // Persist threads on change
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(threads));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [threads, hydrated, storageKey]);
+
+  const activeThread = useMemo(
+    () => threads.find((th) => th.id === activeThreadId) ?? threads[0] ?? null,
+    [threads, activeThreadId]
+  );
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activeThread?.messages.length, loading, activeThreadId]);
+
+  const filteredThreads = useMemo(() => {
+    const q = chatSearch.trim().toLowerCase();
+    const sorted = [...threads].sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    );
+    if (!q) return sorted;
+    return sorted.filter((th) => {
+      const cat = getCategoryMeta(th.category);
+      return (
+        th.title.toLowerCase().includes(q) ||
+        cat.labelEn.toLowerCase().includes(q) ||
+        cat.labelRu.toLowerCase().includes(q)
+      );
+    });
+  }, [threads, chatSearch]);
 
   const skillOptions: {
     id: ArniSkillMode;
@@ -139,76 +385,255 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
     { id: "writing", label: t.arniModeWriting, icon: FileEdit },
   ];
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setMessages(parsed as ChatMessage[]);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const topicStarterCards = useMemo(
+    () =>
+      lang === "ru"
+        ? [
+            {
+              title: "ДНК и генетика (Science)",
+              category: "science" as TopicCategoryKey,
+              mode: "explain" as ArniSkillMode,
+              prompt:
+                "Объясни тему ДНК по Science простыми словами: структура, функции и зачем она нужна.",
+              subtitle: "Science • Объясни просто",
+            },
+            {
+              title: "Найти наклон прямой (Math)",
+              category: "math" as TopicCategoryKey,
+              mode: "homework" as ArniSkillMode,
+              prompt:
+                "Объясни шаг за шагом, как найти наклон прямой (slope) по двум точкам, с примером!",
+              subtitle: "Математика • Помощь с ДЗ",
+            },
+            {
+              title: "Мои домашние задания",
+              category: "general" as TopicCategoryKey,
+              mode: "homework" as ArniSkillMode,
+              prompt:
+                "Какие у нас сейчас домашние задания на доске MYP 3 и с чего лучше начать?",
+              subtitle: "Доска ДЗ MYP 3",
+            },
+            {
+              title: "Болталка о школьной жизни )))",
+              category: "life" as TopicCategoryKey,
+              mode: "general" as ArniSkillMode,
+              prompt:
+                "Привет Arni! Давай просто поболтаем про школьную жизнь, учёбу и настроение )))",
+              subtitle: "Общение на любые темы",
+            },
+          ]
+        : [
+            {
+              title: "DNA & Genetics (Science)",
+              category: "science" as TopicCategoryKey,
+              mode: "explain" as ArniSkillMode,
+              prompt:
+                "Explain DNA from Science clearly: structure, base pairs, and how it works in our cells!",
+              subtitle: "Science • Explain Simply",
+            },
+            {
+              title: "Math: Find a Slope",
+              category: "math" as TopicCategoryKey,
+              mode: "homework" as ArniSkillMode,
+              prompt:
+                "Teach me step-by-step how to find the slope of a line between two points with an example!",
+              subtitle: "Math • Homework Coach",
+            },
+            {
+              title: "Today's MYP 3 Homework",
+              category: "general" as TopicCategoryKey,
+              mode: "homework" as ArniSkillMode,
+              prompt:
+                "What homework assignments do we have posted right now, and how should I plan my study time?",
+              subtitle: "Live Homework Board",
+            },
+            {
+              title: "Student Life Chat )))",
+              category: "life" as TopicCategoryKey,
+              mode: "general" as ArniSkillMode,
+              prompt:
+                "Hey Arni! Let's chat about student life, school stories, and fun ideas )))",
+              subtitle: "All-Topics Buddy",
+            },
+          ],
+    [lang]
+  );
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(messages.slice(-40))
-      );
-    } catch {
-      // Ignore storage errors
-    }
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
-
-  const sendMessage = async (textToSend: string, overrideMode?: ArniSkillMode) => {
-    const trimmed = textToSend.trim();
-    if (!trimmed || loading) return;
-
-    const activeMode = overrideMode ?? skillMode;
+  const handleCreateNewThread = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const created = createEmptyThread({
+      title: newTopicTitle.trim() || undefined,
+      category: newTopicCategory,
+      mode:
+        newTopicCategory === "math" || newTopicCategory === "science"
+          ? "homework"
+          : "general",
+      untitledLabel: t.arniUntitledChat,
+    });
+    setThreads((prev) => [created, ...prev]);
+    setActiveThreadId(created.id);
+    setNewTopicTitle("");
+    setNewTopicCategory("general");
+    setShowNewModal(false);
+    setSidebarOpen(false);
     setErrorMsg(null);
+  };
+
+  const handleQuickNewChat = () => {
+    const created = createEmptyThread({
+      category: "general",
+      untitledLabel: t.arniUntitledChat,
+    });
+    setThreads((prev) => [created, ...prev]);
+    setActiveThreadId(created.id);
+    setSidebarOpen(false);
+    setErrorMsg(null);
+  };
+
+  const handleDeleteThread = (threadId: string) => {
+    if (!window.confirm(t.arniDeleteChatConfirm)) return;
+    setThreads((prev) => {
+      const remaining = prev.filter((th) => th.id !== threadId);
+      if (remaining.length === 0) {
+        const fresh = createEmptyThread({ untitledLabel: t.arniUntitledChat });
+        setActiveThreadId(fresh.id);
+        return [fresh];
+      }
+      if (activeThreadId === threadId) {
+        setActiveThreadId(remaining[0].id);
+      }
+      return remaining;
+    });
+    setErrorMsg(null);
+  };
+
+  const handleStartRename = (th: ArniChatThread) => {
+    setRenamingId(th.id);
+    setRenameValue(th.title);
+  };
+
+  const handleSaveRename = (threadId: string) => {
+    const trimmed = renameValue.trim();
+    if (trimmed.length > 0) {
+      setThreads((prev) =>
+        prev.map((th) =>
+          th.id === threadId
+            ? { ...th, title: trimmed.slice(0, 80), isAutoTitled: false }
+            : th
+        )
+      );
+    }
+    setRenamingId(null);
+  };
+
+  const handleChangeMode = (mode: ArniSkillMode) => {
+    if (!activeThread) return;
+    setThreads((prev) =>
+      prev.map((th) => (th.id === activeThread.id ? { ...th, mode } : th))
+    );
+  };
+
+  const handleCopy = async (msg: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.text);
+      setCopiedMsgId(msg.id);
+      setTimeout(() => setCopiedMsgId(null), 1800);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const sendMessage = async (
+    textToSend: string,
+    starter?: {
+      title: string;
+      category: TopicCategoryKey;
+      mode: ArniSkillMode;
+    }
+  ) => {
+    const trimmed = textToSend.trim();
+    if (!trimmed || loading || !activeThread) return;
+
+    setErrorMsg(null);
+    const nowIso = new Date().toISOString();
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: "user",
       text: trimmed,
+      createdAt: nowIso,
     };
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+
+    const targetId = activeThread.id;
+    const effectiveCategory = starter?.category ?? activeThread.category;
+    const effectiveMode = starter?.mode ?? activeThread.mode;
+    const effectiveTitle = starter?.title
+      ? starter.title
+      : activeThread.isAutoTitled && activeThread.messages.length === 0
+      ? autoTitleFromMessage(trimmed)
+      : activeThread.title;
+
+    const updatedHistory = [...activeThread.messages, userMsg];
+
+    setThreads((prev) =>
+      prev.map((th) =>
+        th.id === targetId
+          ? {
+              ...th,
+              title: effectiveTitle,
+              isAutoTitled: false,
+              category: effectiveCategory,
+              mode: effectiveMode,
+              messages: updatedHistory,
+              updatedAt: nowIso,
+            }
+          : th
+      )
+    );
     setInput("");
     setLoading(true);
 
     try {
+      const catMeta = getCategoryMeta(effectiveCategory);
       const res = await fetch("/api/arni", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lang,
-          mode: activeMode,
-          messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
+          mode: effectiveMode,
+          topicTitle: effectiveTitle,
+          topicCategory: catMeta.labelEn,
+          messages: updatedHistory.map((m) => ({ role: m.role, text: m.text })),
         }),
       });
 
       const data = (await res.json()) as {
         reply?: string;
-        model?: string;
         error?: string;
       };
+
       if (!res.ok || !data.reply) {
         setErrorMsg(data.error ?? t.arniErrorGeneric);
         return;
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          text: data.reply!,
-          model: data.model,
-        },
-      ]);
+      const aiMsg: ChatMessage = {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        text: data.reply,
+        createdAt: new Date().toISOString(),
+      };
+
+      setThreads((prev) =>
+        prev.map((th) =>
+          th.id === targetId
+            ? {
+                ...th,
+                messages: [...th.messages, aiMsg],
+                updatedAt: aiMsg.createdAt,
+              }
+            : th
+        )
+      );
     } catch {
       setErrorMsg(t.arniErrorGeneric);
     } finally {
@@ -216,83 +641,280 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void sendMessage(input);
-  };
+  const activeCatMeta = activeThread
+    ? getCategoryMeta(activeThread.category)
+    : TOPIC_CATEGORIES[0];
 
-  const handleClearChat = () => {
-    setMessages([]);
-    setErrorMsg(null);
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
-  };
-
-  return (
-    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-navy-950">
-      {/* Header */}
-      <header
-        className={`sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md transition-transform duration-300 ease-in-out dark:border-slate-800/80 dark:bg-navy-900/95 ${
-          hideHeaderOnMobile ? "-translate-y-full md:translate-y-0" : "translate-y-0"
-        }`}
-      >
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t.navBackToHub}
-            </Link>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-md">
-                <Bot className="h-5 w-5" />
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-white dark:bg-navy-900">
+      {/* Brand + New Topic Chat Button */}
+      <div className="border-b border-slate-200/80 p-4 dark:border-slate-800">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-500/20">
+              <Bot className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-sm font-black tracking-tight text-slate-900 dark:text-white">
+                  {t.arniTitle}
+                </h1>
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-sm font-black text-slate-900 sm:text-base dark:text-white">
-                    {t.arniTitle}
-                  </h1>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Online
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {t.arniSubtitle}
-                </p>
-              </div>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                MYP 3 AI Workspace
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/chat"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              {t.navClassChat}
-            </Link>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 md:hidden dark:hover:bg-navy-800"
+            aria-label="Close sidebar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-            {messages.length > 0 && (
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setShowNewModal(true)}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-3.5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95"
+          >
+            <MessageSquarePlus className="h-4 w-4" />
+            {t.arniNewChat}
+          </button>
+          <button
+            type="button"
+            onClick={handleQuickNewChat}
+            title="Quick blank chat"
+            className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Search Chats */}
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <input
+            type="text"
+            value={chatSearch}
+            onChange={(e) => setChatSearch(e.target.value)}
+            placeholder={t.arniSearchChats}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-navy-950 dark:text-slate-100"
+          />
+        </div>
+      </div>
+
+      {/* Topic Threads List */}
+      <div className="flex-1 overflow-y-auto p-3">
+        <p className="mb-2 px-2 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          {t.arniYourChats} ({threads.length})
+        </p>
+
+        {filteredThreads.length === 0 ? (
+          <p className="px-2 py-6 text-center text-xs text-slate-400">
+            {t.arniNoChatsYet}
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {filteredThreads.map((th) => {
+              const isSelected = th.id === activeThread?.id;
+              const cat = getCategoryMeta(th.category);
+              const isRenaming = renamingId === th.id;
+
+              return (
+                <div
+                  key={th.id}
+                  onClick={() => {
+                    if (!isRenaming) {
+                      setActiveThreadId(th.id);
+                      setSidebarOpen(false);
+                      setErrorMsg(null);
+                    }
+                  }}
+                  className={`group flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 transition ${
+                    isSelected
+                      ? "border-indigo-300 bg-indigo-50/90 shadow-sm dark:border-indigo-700/70 dark:bg-indigo-950/50"
+                      : "border-transparent bg-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-navy-800/60"
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-sm shadow-sm dark:bg-navy-950">
+                      {cat.emoji}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      {isRenaming ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={renameValue}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onBlur={() => handleSaveRename(th.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSaveRename(th.id);
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                          className="w-full rounded-lg border border-indigo-400 bg-white px-2 py-0.5 text-xs font-bold text-slate-900 focus:outline-none dark:bg-navy-950 dark:text-white"
+                        />
+                      ) : (
+                        <p
+                          className={`truncate text-xs font-bold ${
+                            isSelected
+                              ? "text-indigo-950 dark:text-white"
+                              : "text-slate-700 dark:text-slate-200"
+                          }`}
+                        >
+                          {th.title}
+                        </p>
+                      )}
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+                        <span>{lang === "ru" ? cat.labelRu : cat.labelEn}</span>
+                        <span>•</span>
+                        <span>
+                          {th.messages.length} {t.arniMsgsWord}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Rename & Delete Actions */}
+                  <div
+                    className="flex shrink-0 items-center gap-0.5 opacity-80 transition group-hover:opacity-100"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleStartRename(th)}
+                      title="Rename chat"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-indigo-600 dark:hover:bg-navy-900 dark:hover:text-indigo-400"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteThread(th.id)}
+                      title="Delete chat"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Quick Links */}
+      <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
+        <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+          <Link
+            href="/"
+            className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 py-2 text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-navy-950 dark:text-slate-300"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Hub</span>
+          </Link>
+          <Link
+            href="/chat"
+            className="flex flex-col items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/70 py-2 text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span className="truncate px-1">{t.navClassChat}</span>
+          </Link>
+          <Link
+            href="/homework"
+            className="flex flex-col items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 py-2 text-indigo-800 transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300"
+          >
+            <BookMarked className="h-3.5 w-3.5" />
+            <span className="truncate px-1">HW</span>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-slate-50 dark:bg-navy-950">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden w-72 shrink-0 border-r border-slate-200/90 md:block lg:w-80 dark:border-slate-800">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 h-full w-80 max-w-[85vw] shadow-2xl">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+
+      {/* Main Chat Panel */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/90 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-navy-900/90">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 hover:bg-slate-100 md:hidden dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+              aria-label="Open topic chats"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-base dark:bg-navy-800">
+              {activeCatMeta.emoji}
+            </span>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-sm font-black text-slate-900 sm:text-base dark:text-white">
+                  {activeThread?.title ?? t.arniTitle}
+                </h2>
+                <span
+                  className={`hidden rounded-full px-2 py-0.5 text-[10px] font-extrabold sm:inline-flex ${activeCatMeta.badgeCls}`}
+                >
+                  {lang === "ru"
+                    ? activeCatMeta.labelRu
+                    : activeCatMeta.labelEn}
+                </span>
+              </div>
+              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                {t.arniSubtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {activeThread && (
               <button
                 type="button"
-                onClick={handleClearChat}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+                onClick={() => handleDeleteThread(activeThread.id)}
+                title="Delete current chat"
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-400"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t.arniNewChat}
+                <Trash2 className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Delete</span>
               </button>
             )}
 
             {sessionUser ? (
               <Link
                 href="/account"
-                className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 sm:inline-flex dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+                className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 lg:inline-flex dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
               >
                 <User className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                 @{sessionUser.username}
@@ -300,34 +922,32 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
             ) : (
               <Link
                 href="/login"
-                className="hidden items-center gap-1.5 rounded-xl bg-navy-800 px-3 py-2 text-xs font-semibold text-white sm:inline-flex dark:bg-blue-600"
+                className="hidden items-center gap-1.5 rounded-xl bg-navy-800 px-3 py-2 text-xs font-semibold text-white lg:inline-flex dark:bg-blue-600"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 {t.navLogIn}
               </Link>
             )}
+
             <LanguageToggle />
             <ThemeToggle />
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Chat Canvas */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-5 sm:px-6">
-        {/* Skill Mode Selector Pills */}
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        {/* Skill Modes Strip */}
+        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-200/70 bg-slate-50/90 px-4 py-2 dark:border-slate-800/80 dark:bg-navy-950/80">
           {skillOptions.map((opt) => {
             const Icon = opt.icon;
-            const active = skillMode === opt.id;
+            const active = (activeThread?.mode ?? "general") === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setSkillMode(opt.id)}
-                className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold transition ${
+                onClick={() => handleChangeMode(opt.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
                   active
                     ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm"
-                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -337,128 +957,267 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
           })}
         </div>
 
-        <div className="flex-1 space-y-4 pb-6">
-          {messages.length === 0 ? (
-            <section className="mx-auto mt-2 max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-slate-800 dark:bg-navy-900">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-lg">
-                <Sparkles className="h-8 w-8" />
-              </div>
-              <h2 className="mt-4 text-2xl font-black text-slate-900 dark:text-white">
-                {t.arniWelcomeTitle}
-              </h2>
-              <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {t.arniWelcomeDesc}
-              </p>
+        {/* Scrollable Messages Viewport */}
+        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+          <div className="mx-auto max-w-3xl space-y-5">
+            {!activeThread || activeThread.messages.length === 0 ? (
+              <div className="pt-4 sm:pt-8">
+                {/* Hero Welcome Card */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-slate-800 dark:bg-navy-900">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-xl shadow-indigo-500/25">
+                    <Sparkles className="h-8 w-8" />
+                  </div>
+                  <h3 className="mt-4 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+                    {t.arniWelcomeTitle}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {t.arniWelcomeDesc}
+                  </p>
+                </div>
 
-              <div className="mt-6 flex flex-wrap justify-center gap-2">
-                {t.arniSuggestions.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => void sendMessage(prompt)}
-                    className="rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-bold text-indigo-800 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200 dark:hover:bg-indigo-950"
-                  >
-                    {prompt}
-                  </button>
-                ))}
+                {/* Topic Starter Cards Grid */}
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {topicStarterCards.map((card) => {
+                    const meta = getCategoryMeta(card.category);
+                    return (
+                      <button
+                        key={card.title}
+                        type="button"
+                        onClick={() =>
+                          void sendMessage(card.prompt, {
+                            title: card.title,
+                            category: card.category,
+                            mode: card.mode,
+                          })
+                        }
+                        className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-navy-900 dark:hover:border-indigo-600"
+                      >
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-xl transition group-hover:scale-110 dark:bg-navy-800">
+                          {meta.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                            {card.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                            {card.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </section>
-          ) : (
-            messages.map((m) => {
-              const isUser = m.role === "user";
-              return (
-                <div
-                  key={m.id}
-                  className={`flex items-start gap-3 ${
-                    isUser ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {!isUser && (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-sm">
-                      <Bot className="h-5 w-5" />
-                    </div>
-                  )}
-
+            ) : (
+              activeThread.messages.map((m) => {
+                const isUser = m.role === "user";
+                return (
                   <div
-                    className={`max-w-[86%] rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm sm:max-w-[78%] ${
-                      isUser
-                        ? "rounded-tr-md bg-gradient-to-br from-navy-800 to-blue-700 text-white dark:from-blue-600 dark:to-indigo-600"
-                        : "rounded-tl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-800 dark:bg-navy-900 dark:text-slate-100"
+                    key={m.id}
+                    className={`flex items-start gap-3 ${
+                      isUser ? "justify-end" : "justify-start"
                     }`}
                   >
                     {!isUser && (
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <p className="text-[11px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400">
-                          Arni AI
-                        </p>
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-md shadow-indigo-500/20">
+                        <Bot className="h-5 w-5" />
                       </div>
                     )}
-                    <div className="break-words">{renderFormattedText(m.text)}</div>
-                  </div>
 
-                  {isUser && (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-200 text-slate-700 dark:bg-navy-800 dark:text-slate-200">
-                      <User className="h-4 w-4" />
+                    <div
+                      className={`max-w-[88%] rounded-3xl px-4 py-3.5 text-sm leading-relaxed sm:max-w-[80%] ${
+                        isUser
+                          ? "rounded-tr-md bg-gradient-to-br from-navy-800 via-blue-700 to-indigo-700 text-white shadow-md"
+                          : "rounded-tl-md border border-slate-200/90 bg-white text-slate-800 shadow-sm dark:border-slate-800 dark:bg-navy-900 dark:text-slate-100"
+                      }`}
+                    >
+                      {!isUser && (
+                        <div className="mb-1.5 flex items-center justify-between gap-3">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                            Arni AI
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopy(m)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-800 dark:hover:text-slate-200"
+                          >
+                            {copiedMsgId === m.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-500" />
+                                {t.arniCopied}
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                {t.arniCopy}
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                      <div className="break-words">
+                        {renderFormattedText(m.text)}
+                      </div>
                     </div>
-                  )}
+
+                    {isUser && (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-200 text-slate-700 dark:bg-navy-800 dark:text-slate-200">
+                        <User className="h-4 w-4" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+
+            {loading && (
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-md">
+                  <Bot className="h-5 w-5" />
                 </div>
-              );
-            })
-          )}
-
-          {loading && (
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-sm">
-                <Bot className="h-5 w-5" />
+                <div className="inline-flex items-center gap-2.5 rounded-3xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-navy-900 dark:text-slate-300">
+                  <span className="flex gap-1">
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-violet-500 [animation-delay:-0.2s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-500 [animation-delay:-0.1s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-blue-500" />
+                  </span>
+                  {t.arniThinking}
+                </div>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-3xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-navy-900 dark:text-slate-400">
-                <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
-                {t.arniThinking}
+            )}
+
+            {errorMsg && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+                {errorMsg}
               </div>
-            </div>
-          )}
+            )}
 
-          {errorMsg && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
-              {errorMsg}
-            </div>
-          )}
-
-          <div ref={bottomRef} />
+            <div ref={bottomRef} />
+          </div>
         </div>
 
-        {/* Sticky Input Bar */}
-        <form
-          onSubmit={handleSubmit}
-          className="sticky bottom-3 mt-auto flex items-end gap-2 rounded-3xl border border-slate-200 bg-white/95 p-2.5 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-navy-900/95"
-        >
-          <textarea
-            rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage(input);
-              }
+        {/* Elevated Bottom Composer */}
+        <div className="shrink-0 border-t border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-navy-900/90">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendMessage(input);
             }}
-            placeholder={t.arniPlaceholder}
-            className="max-h-36 flex-1 resize-none bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
-          />
-          <button
-            type="submit"
-            disabled={loading || input.trim().length === 0}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow transition hover:opacity-95 disabled:opacity-40"
-            aria-label="Send message"
+            className="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-slate-200 bg-slate-50 p-2 shadow-inner transition focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-slate-700 dark:bg-navy-950 dark:focus-within:bg-navy-950"
           >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </button>
-        </form>
-      </main>
+            <textarea
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void sendMessage(input);
+                }
+              }}
+              placeholder={t.arniPlaceholder}
+              className="max-h-36 flex-1 resize-none bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
+            />
+            <button
+              type="submit"
+              disabled={loading || input.trim().length === 0}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-md transition hover:opacity-95 disabled:opacity-40"
+              aria-label="Send message"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* Create New Topic Chat Modal */}
+      {showNewModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-navy-900">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white">
+                  <MessageSquarePlus className="h-5 w-5" />
+                </div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  {t.arniCreateTopicModalTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateNewThread} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {t.arniTopicNameLabel}
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={80}
+                  value={newTopicTitle}
+                  onChange={(e) => setNewTopicTitle(e.target.value)}
+                  placeholder={t.arniTopicNamePlaceholder}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-navy-950 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {t.arniTopicCategoryLabel}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {TOPIC_CATEGORIES.map((cat) => {
+                    const selected = newTopicCategory === cat.key;
+                    return (
+                      <button
+                        key={cat.key}
+                        type="button"
+                        onClick={() => setNewTopicCategory(cat.key)}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                          selected
+                            ? "border-indigo-500 bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-300"
+                        }`}
+                      >
+                        <span>{cat.emoji}</span>
+                        <span>{lang === "ru" ? cat.labelRu : cat.labelEn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewModal(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300"
+                >
+                  {t.arniCancelBtn}
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2 text-xs font-extrabold text-white shadow-md hover:opacity-95"
+                >
+                  <Plus className="h-4 w-4" />
+                  {t.arniCreateChatBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -18,6 +18,8 @@ export async function POST(req: NextRequest) {
       messages?: unknown;
       lang?: unknown;
       mode?: unknown;
+      topicTitle?: unknown;
+      topicCategory?: unknown;
     };
 
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
@@ -56,11 +58,22 @@ export async function POST(req: NextRequest) {
       fetchHubDataset().catch(() => null),
     ]);
 
+    const topicTitle =
+      typeof body.topicTitle === "string"
+        ? body.topicTitle.trim().slice(0, 120)
+        : null;
+    const topicCategory =
+      typeof body.topicCategory === "string"
+        ? body.topicCategory.trim().slice(0, 60)
+        : null;
+
     const result = await askArni({
       messages: sanitized,
       username: sessionUser?.username ?? null,
       lang,
       mode,
+      topicTitle,
+      topicCategory,
       homework,
       dataset,
     });
