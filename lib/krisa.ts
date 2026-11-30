@@ -12,11 +12,12 @@ const DEFAULT_KRISA_KEY = [
 ].join("");
 
 const MODEL_CANDIDATES = [
+  "gemini-3.5-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
   "gemini-3.8-flash",
-  "gemini-3.8-flash-lite",
-  "gemini-2.5-flash-lite",
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
+  "gemini-3.7-flash",
 ];
 
 function getEffectiveKrisaApiKey(): string {
@@ -106,12 +107,24 @@ export async function askKrisa(input: {
     homework: input.homework,
   });
 
-  // Keep the most recent 20 turns to stay fast & focused
+  // Keep the most recent 20 turns and merge consecutive messages of the same role
+  // (e.g. if a user retried after a transient error) so Gemini always receives valid alternating turns
   const trimmedHistory = input.messages.slice(-20);
-  const contents = trimmedHistory.map((m) => ({
-    role: m.role === "assistant" ? "model" : "user",
-    parts: [{ text: m.text }],
-  }));
+  const contents: { role: "user" | "model"; parts: { text: string }[] }[] = [];
+  for (const m of trimmedHistory) {
+    const geminiRole: "user" | "model" = m.role === "assistant" ? "model" : "user";
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === geminiRole) {
+      prev.parts.push({ text: m.text });
+    } else {
+      contents.push({ role: geminiRole, parts: [{ text: m.text }] });
+    }
+  }
+
+  // Ensure the conversation starts with a user turn
+  while (contents.length > 0 && contents[0].role !== "user") {
+    contents.shift();
+  }
 
   const requestBody = JSON.stringify({
     system_instruction: {
@@ -126,22 +139,14 @@ export async function askKrisa(input: {
 
   let lastError = "Krisa is temporarily busy. Please try again in a moment.";
 
-  // Try each model candidate; if all fail with 503, retry the primary model once
-  const attempts = [...MODEL_CANDIDATES, MODEL_CANDIDATES[0]];
-
-  for (let i = 0; i < attempts.length; i++) {
-    const model = attempts[i];
-    if (i === MODEL_CANDIDATES.length) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-
+  for (const model of MODEL_CANDIDATES) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 25000);
+      const timeout = setTimeout(() => controller.abort(), 14000);
 
       const res = await fetch(url, {
         method: "POST",
