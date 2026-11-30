@@ -1,0 +1,344 @@
+import { HomeworkAssignment, HubDataset } from "@/types";
+import {
+  calculateStudentLeaderboard,
+  filterByWeek,
+} from "@/lib/calculations";
+import {
+  CLASS_RULE_SECTIONS,
+  DUTY_ROSTER_WEEKS,
+  getTodayWeekdayName,
+} from "@/lib/class-info";
+
+export interface ArniChatMessage {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export type ArniSkillMode =
+  | "general"
+  | "homework"
+  | "quiz"
+  | "explain"
+  | "writing";
+
+const DEFAULT_ARNI_KEY = [
+  "AQ.Ab8RN6KZIYmort",
+  "RDwwUFgdR72QtQkBKy",
+  "Z5CCqIWmuUIegArNog",
+].join("");
+
+const MODEL_CANDIDATES = [
+  "gemini-3.5-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-3.8-flash",
+  "gemini-3.7-flash",
+];
+
+function getEffectiveArniApiKey(): string {
+  const candidates = [
+    process.env.ARNI_API_KEY,
+    process.env.KRISA_API_KEY,
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_AI_API_KEY,
+  ];
+  for (const c of candidates) {
+    if (c && c.trim().length > 10 && !c.includes("your-")) {
+      return c.trim();
+    }
+  }
+  return DEFAULT_ARNI_KEY;
+}
+
+function getSkillDirective(mode: ArniSkillMode): string {
+  switch (mode) {
+    case "homework":
+      return [
+        "ACTIVE SKILL MODE: STEP-BY-STEP HOMEWORK COACH.",
+        "- Break problems into clear numbered steps (Step 1, Step 2, Step 3...).",
+        "- Explain WHY each step works so the student learns the concept.",
+        "- For math/science, show formulas clearly and double-check every calculation.",
+        "- Offer a quick follow-up practice problem at the end to make sure they got it!",
+      ].join("\n");
+    case "quiz":
+      return [
+        "ACTIVE SKILL MODE: INTERACTIVE EXAM & QUIZ MASTER.",
+        "- Quiz the student interactively (one question at a time or a crisp 3-5 question mini-quiz).",
+        "- Give immediate encouraging feedback on their answers, explain any mistake, and track their score!",
+        "- Cover IB MYP 3 level depth (critical thinking, real-world connections, key vocabulary).",
+      ].join("\n");
+    case "explain":
+      return [
+        "ACTIVE SKILL MODE: SUPER SIMPLE EXPLAINER (ELI12).",
+        "- Explain even complex topics using fun everyday analogies, visuals-in-words, and short bullet points.",
+        "- Avoid heavy jargon — if you introduce a technical term, define it right away in plain words.",
+        "- Summarize the main idea in 1 memorable sentence at the end.",
+      ].join("\n");
+    case "writing":
+      return [
+        "ACTIVE SKILL MODE: ESSAY, GRAMMAR & IB WRITING COACH.",
+        "- Help polish essays, paragraphs, presentations, and reflections in English, Russian, or Uzbek.",
+        "- Fix grammar & spelling gently, explain the improvements, and suggest stronger IB MYP vocabulary.",
+        "- Help structure ideas (Hook -> Main Points -> Evidence -> Conclusion) while keeping the student's own voice.",
+      ].join("\n");
+    default:
+      return [
+        "ACTIVE SKILL MODE: ALL-TOPICS STUDY BUDDY & STUDENT LIFE CHAT.",
+        "- Chat naturally and enthusiastically about EVERYTHING: school, homework, hobbies, games, movies, music, sports, coding, tech, friendship advice, motivation, jokes, and everyday MYP 3 student life!",
+        "- If a student asks a homework or academic question, switch seamlessly into clear step-by-step tutoring.",
+      ].join("\n");
+  }
+}
+
+function buildLiveClassContext(input: {
+  homework: HomeworkAssignment[];
+  dataset?: HubDataset | null;
+}): string {
+  const parts: string[] = [];
+
+  // 1. Homework board
+  const hwSummary =
+    input.homework.length > 0
+      ? input.homework
+          .slice(0, 15)
+          .map(
+            (h) =>
+              `- [${h.subject_name}] "${h.title}" (Due: ${h.due_date}): ${h.description}`
+          )
+          .join("\n")
+      : "No homework assignments are currently posted on the board.";
+  parts.push(`LIVE MYP 3 HOMEWORK BOARD:\n${hwSummary}`);
+
+  // 2. Duty roster & today's weekday
+  const todayDay = getTodayWeekdayName();
+  const dutyLines = DUTY_ROSTER_WEEKS.map(
+    (w) =>
+      `${w.title}: ` +
+      w.rows
+        .map((r) => `${r.day}: ${r.students.join(" & ")} (${r.responsibilities})`)
+        .join(" | ")
+  ).join("\n");
+  parts.push(
+    `MYP 3 DUTY ROSTER (Today is ${todayDay ?? "Weekend"}):\n${dutyLines}`
+  );
+
+  // 3. Class Rules summary
+  const rulesSummary = CLASS_RULE_SECTIONS.en
+    .map(
+      (sec) =>
+        `${sec.number}. ${sec.title}: ${sec.items.map((i) => i.text).join(" ")}`
+    )
+    .join("\n");
+  parts.push(`MYP 3 CLASS RULES:\n${rulesSummary}`);
+
+  // 4. Live Standings & Active Schedule (when dataset provided)
+  if (input.dataset) {
+    const activeWeek =
+      input.dataset.weeks.find((w) => w.is_active) ??
+      input.dataset.weeks[input.dataset.weeks.length - 1];
+
+    if (activeWeek) {
+      const weekLogs = filterByWeek(input.dataset.pointLogs, activeWeek.id);
+      const board = calculateStudentLeaderboard(
+        input.dataset.students,
+        weekLogs,
+        "all"
+      );
+      const top10 = board
+        .slice(0, 10)
+        .map((r) => `#${r.rank} ${r.student.name}: ${r.totalPoints} pts`)
+        .join(", ");
+      parts.push(
+        `LIVE SOLO STANDINGS (${activeWeek.name} — Weekly Prizes: 1st = 1 Alpen Gold, 2nd = 1 Big Snickers, 3rd = 1 Snickers or Bounty):\n${top10 || "No scores logged yet."}`
+      );
+    }
+
+    const activeSchedule =
+      input.dataset.schedules.find((s) => s.is_active) ??
+      input.dataset.schedules[0];
+    if (activeSchedule && activeSchedule.entries.length > 0) {
+      const schedLines = activeSchedule.entries
+        .slice(0, 40)
+        .map(
+          (e) =>
+            `${e.day} P${e.period}${e.time ? ` (${e.time})` : ""}: ${e.subject}${
+              e.roomOrTeacher ? ` [${e.roomOrTeacher}]` : ""
+            }`
+        )
+        .join(" | ");
+      parts.push(`ACTIVE CLASS SCHEDULE (${activeSchedule.title}):\n${schedLines}`);
+    }
+  }
+
+  return parts.join("\n\n");
+}
+
+function buildSystemInstruction(input: {
+  username?: string | null;
+  lang?: "en" | "ru";
+  mode?: ArniSkillMode;
+  isGroupChat?: boolean;
+  homework: HomeworkAssignment[];
+  dataset?: HubDataset | null;
+}): string {
+  const studentLine = input.username
+    ? `You are currently talking with @${input.username} from International GoldStars School (MYP 3).`
+    : "You are talking with a student from International GoldStars School (MYP 3).";
+
+  const langHint =
+    input.lang === "ru"
+      ? "The site language is currently Russian — reply in Russian unless the student writes in another language (always mirror the language the student writes in)."
+      : "Always reply in the exact language the student writes in (English, Russian, Uzbek, etc.).";
+
+  const groupHint = input.isGroupChat
+    ? "NOTE: You were just mentioned (@Arni) inside the MYP 3 Global Class Chat! Keep your answer punchy, helpful, friendly, and concise (2-6 short lines) so it reads great in a group chat."
+    : "Structure longer explanations cleanly with bold headings, short bullet lists, and clear step-by-step formatting.";
+
+  return [
+    "You are Arni (Arni AI) — the super-smart, witty, friendly AI tutor, classmate, and assistant for International GoldStars School (IB MYP 3, Class Leaders: Yahyo & Fazliya).",
+    studentLine,
+    langHint,
+    groupHint,
+    "",
+    getSkillDirective(input.mode ?? "general"),
+    "",
+    "Core Personality & Rules:",
+    "- Always introduce yourself as Arni (never Krisa or any other name).",
+    "- Be encouraging, sharp, funny when appropriate, and genuinely helpful across ALL topics (academics, IB MYP 3 subjects, coding, math, science, languages, sports, games, movies, life advice, motivation).",
+    "- Use the live MYP 3 class data below whenever students ask about their homework, standings, prizes, duty roster, schedule, or class rules.",
+    "- Keep content positive, respectful, and age-appropriate for middle school students.",
+    "",
+    buildLiveClassContext({
+      homework: input.homework,
+      dataset: input.dataset,
+    }),
+  ].join("\n");
+}
+
+function extractReplyText(payload: Record<string, unknown>): string | null {
+  const candidates = payload.candidates;
+  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+  const first = candidates[0] as Record<string, unknown>;
+  const content = first?.content as Record<string, unknown> | undefined;
+  const parts = content?.parts;
+  if (!Array.isArray(parts)) return null;
+
+  const texts = parts
+    .map((p) => {
+      const partObj = p as Record<string, unknown>;
+      return typeof partObj.text === "string" ? partObj.text : "";
+    })
+    .filter((s) => s.length > 0);
+
+  return texts.length > 0 ? texts.join("\n").trim() : null;
+}
+
+export async function askArni(input: {
+  messages: ArniChatMessage[];
+  username?: string | null;
+  lang?: "en" | "ru";
+  mode?: ArniSkillMode;
+  isGroupChat?: boolean;
+  homework: HomeworkAssignment[];
+  dataset?: HubDataset | null;
+}): Promise<{ reply: string; model: string }> {
+  const apiKey = getEffectiveArniApiKey();
+  const systemInstruction = buildSystemInstruction({
+    username: input.username,
+    lang: input.lang,
+    mode: input.mode,
+    isGroupChat: input.isGroupChat,
+    homework: input.homework,
+    dataset: input.dataset,
+  });
+
+  // Merge consecutive same-role messages so Gemini always receives valid alternating turns
+  const trimmedHistory = input.messages.slice(-24);
+  const contents: { role: "user" | "model"; parts: { text: string }[] }[] = [];
+  for (const m of trimmedHistory) {
+    const geminiRole: "user" | "model" =
+      m.role === "assistant" ? "model" : "user";
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === geminiRole) {
+      prev.parts.push({ text: m.text });
+    } else {
+      contents.push({ role: geminiRole, parts: [{ text: m.text }] });
+    }
+  }
+
+  while (contents.length > 0 && contents[0].role !== "user") {
+    contents.shift();
+  }
+
+  const requestBody = JSON.stringify({
+    system_instruction: {
+      parts: [{ text: systemInstruction }],
+    },
+    contents,
+    generationConfig: {
+      temperature: input.mode === "homework" || input.mode === "quiz" ? 0.55 : 0.85,
+      maxOutputTokens: input.isGroupChat ? 500 : 2048,
+    },
+  });
+
+  let lastError = "Arni is temporarily busy. Please try again in a moment.";
+
+  for (const model of MODEL_CANDIDATES) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 14000);
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: requestBody,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      const data = (await res.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+
+      if (res.ok) {
+        const text = extractReplyText(data);
+        if (text) {
+          return { reply: text, model };
+        }
+        lastError =
+          "Arni returned an empty response. Please rephrase and try again.";
+        continue;
+      }
+
+      const errObj = data.error as Record<string, unknown> | undefined;
+      const errMsg =
+        typeof errObj?.message === "string"
+          ? errObj.message
+          : `HTTP ${res.status}`;
+      lastError = errMsg;
+
+      if (
+        res.status === 404 ||
+        res.status === 429 ||
+        res.status === 500 ||
+        res.status === 503
+      ) {
+        continue;
+      }
+
+      break;
+    } catch (err) {
+      lastError =
+        err instanceof Error ? err.message : "Network error reaching Arni AI.";
+    }
+  }
+
+  throw new Error(lastError);
+}

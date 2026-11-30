@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
-import { KrisaFloatingWidget } from "@/components/KrisaFloatingWidget";
+import { ArniFloatingWidget } from "@/components/ArniFloatingWidget";
 
 export const metadata: Metadata = {
   title: "MYP 3 Activity Hub • International GoldStars School",
@@ -21,7 +21,7 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             {children}
-            <KrisaFloatingWidget />
+            <ArniFloatingWidget />
           </LanguageProvider>
         </ThemeProvider>
       </body>

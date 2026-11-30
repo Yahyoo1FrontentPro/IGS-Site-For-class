@@ -98,6 +98,16 @@ export interface HomeworkAssignment {
   created_at: string;
 }
 
+export interface ClassChatMessage {
+  id: string;
+  user_id: string;
+  username: string;
+  user_role: UserRole | "ai";
+  role_title: string | null;
+  message: string;
+  created_at: string;
+}
+
 export interface Student {
   id: string;
   name: string;

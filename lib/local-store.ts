@@ -5,6 +5,7 @@ import crypto from "crypto";
 import {
   AbsenceReport,
   AppUserSummary,
+  ClassChatMessage,
   ClassSchedule,
   HomeworkAssignment,
   HubDataset,
@@ -50,6 +51,7 @@ export interface LocalStoreData {
   rollCalls: RollCallEntry[];
   lessonIncidents: LessonIncident[];
   homeworkAssignments: HomeworkAssignment[];
+  chatMessages: ClassChatMessage[];
 }
 
 const STORE_FILE_PATH = path.join(
@@ -97,6 +99,7 @@ function createInitialStore(): LocalStoreData {
     rollCalls: [],
     lessonIncidents: [],
     homeworkAssignments: [],
+    chatMessages: [],
   };
 }
 
@@ -134,6 +137,9 @@ export function readLocalStore(): LocalStoreData {
     }
     if (!Array.isArray(parsed.homeworkAssignments)) {
       parsed.homeworkAssignments = [];
+    }
+    if (!Array.isArray(parsed.chatMessages)) {
+      parsed.chatMessages = [];
     }
     return parsed;
   } catch {

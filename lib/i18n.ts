@@ -13,7 +13,8 @@ export const TRANSLATIONS = {
     navSchedule: "Schedule",
     navRulesDuty: "Rules & Duty",
     navHomework: "Homework",
-    navKrisa: "Krisa AI",
+    navClassChat: "Class Chat",
+    navArni: "Arni AI",
     navReportAbsence: "Report Absence",
     navReport: "Report",
     navTvMode: "TV Mode",
@@ -279,24 +280,42 @@ export const TRANSLATIONS = {
     incFilterAll: "All",
     incEmpty: "No teacher no-shows or cancelled classes recorded yet.",
 
-    // Krisa AI
-    krisaTitle: "Krisa AI",
-    krisaSubtitle: "MYP 3 Study Buddy & All-Topics Chat",
-    krisaMiniSubtitle: "Homework, school & student life",
-    krisaNewChat: "New Chat",
-    krisaWelcomeTitle: "Hey! I'm Krisa — your MYP 3 AI buddy )))",
-    krisaWelcomeDesc:
-      "Ask me anything! I can explain school lessons & homework step-by-step, quiz you before tests, or just chat about student life, games, music, coding, and whatever is on your mind.",
-    krisaPlaceholder: "Ask Krisa about homework, school, or anything...",
-    krisaThinking: "Krisa is typing...",
-    krisaErrorGeneric: "Krisa couldn't respond right now. Please try again!",
-    krisaSuggestions: [
+    // Arni AI
+    arniTitle: "Arni AI",
+    arniSubtitle: "Smart MYP 3 Tutor, Homework Coach & All-Topics Buddy",
+    arniMiniSubtitle: "Homework, school & student life",
+    arniNewChat: "New Chat",
+    arniModeGeneral: "All Topics",
+    arniModeHomework: "Homework Coach",
+    arniModeQuiz: "Quiz Me",
+    arniModeExplain: "Explain Simply",
+    arniModeWriting: "Essay & Grammar",
+    arniWelcomeTitle: "Hey! I'm Arni — your MYP 3 AI buddy )))",
+    arniWelcomeDesc:
+      "I know your MYP 3 homework board, schedule, duty roster, and standings! Pick a skill mode above or ask me anything — homework step-by-step, exam quizzes, essay checks, coding, or chatting about student life.",
+    arniPlaceholder: "Ask Arni about homework, school, or anything...",
+    arniThinking: "Arni is thinking...",
+    arniErrorGeneric: "Arni couldn't respond right now. Please try again!",
+    arniSuggestions: [
       "What homework do we have right now?",
-      "Explain a Math topic step-by-step",
-      "Let's chat about student life )))",
+      "Who is on duty today & who is #1 in standings?",
       "Quiz me on IB MYP 3 Science!",
-      "Give me tips to get 1st place & Alpen Gold!",
+      "Explain a Math problem step-by-step",
+      "Let's chat about student life )))",
     ],
+
+    // Global Class Chat
+    chatTitle: "MYP 3 Global Class Chat",
+    chatSubtitle: "All MYP 3 students chatting together live",
+    chatArniTip:
+      "Tip: Mention @Arni in any message and Arni AI will jump into the class chat to answer!",
+    chatEmptyTitle: "Start the MYP 3 Class Chat!",
+    chatEmptyDesc:
+      "Be the first to say hi to your classmates or type @Arni to ask a question together.",
+    chatPlaceholder: "Message MYP 3 class... (type @Arni to ask AI)",
+    chatLoginPrompt: "Log in with your student account to join the MYP 3 Class Chat.",
+    chatSendError: "Could not send message. Please try again.",
+    chatDeleteConfirm: "Delete this message from the class chat?",
   },
   ru: {
     siteTitle: "International GoldStars School • Портал MYP 3",
@@ -310,7 +329,8 @@ export const TRANSLATIONS = {
     navSchedule: "Расписание",
     navRulesDuty: "Правила и дежурные",
     navHomework: "Домашние задания",
-    navKrisa: "ИИ Krisa",
+    navClassChat: "Чат класса",
+    navArni: "ИИ Arni",
     navReportAbsence: "Не смогу прийти",
     navReport: "Отчёт",
     navTvMode: "ТВ-режим",
@@ -576,24 +596,42 @@ export const TRANSLATIONS = {
     incFilterAll: "Все",
     incEmpty: "Записей о неявках учителей или отменённых уроках пока нет.",
 
-    // Krisa AI
-    krisaTitle: "Krisa AI",
-    krisaSubtitle: "Учебный помощник MYP 3 и чат на любые темы",
-    krisaMiniSubtitle: "ДЗ, учёба и школьная жизнь",
-    krisaNewChat: "Новый чат",
-    krisaWelcomeTitle: "Привет! Я Krisa — твой ИИ-помощник MYP 3 )))",
-    krisaWelcomeDesc:
-      "Спрашивай о чём угодно! Могу шаг за шагом объяснить домашку и сложные темы, подготовить к тесту или просто поболтать о школьной жизни, играх, фильмах, кодинге и жизни.",
-    krisaPlaceholder: "Напиши Krisa про ДЗ, учёбу или что угодно...",
-    krisaThinking: "Krisa печатает...",
-    krisaErrorGeneric: "Krisa не смогла ответить прямо сейчас. Попробуй ещё раз!",
-    krisaSuggestions: [
+    // Arni AI
+    arniTitle: "Arni AI",
+    arniSubtitle: "Умный репетитор MYP 3, помощник по ДЗ и чат на любые темы",
+    arniMiniSubtitle: "ДЗ, учёба и школьная жизнь",
+    arniNewChat: "Новый чат",
+    arniModeGeneral: "Все темы",
+    arniModeHomework: "Помощь с ДЗ",
+    arniModeQuiz: "Мини-тест",
+    arniModeExplain: "Объясни просто",
+    arniModeWriting: "Эссе и грамматика",
+    arniWelcomeTitle: "Привет! Я Arni — твой умный ИИ-помощник MYP 3 )))",
+    arniWelcomeDesc:
+      "Я знаю ваши домашние задания, расписание, график дежурств и рейтинг класса! Выбирай режим сверху или пиши на любые темы: пошаговое решение ДЗ, тесты, проверка эссе или просто болталка о школьной жизни.",
+    arniPlaceholder: "Напиши Arni про ДЗ, учёбу или что угодно...",
+    arniThinking: "Arni думает...",
+    arniErrorGeneric: "Arni не смог ответить прямо сейчас. Попробуй ещё раз!",
+    arniSuggestions: [
       "Какие у нас сейчас домашние задания?",
-      "Объясни тему по математике простыми словами",
-      "Давай просто поболтаем про школьную жизнь )))",
+      "Кто сегодня дежурный и кто на 1-м месте в рейтинге?",
       "Устрой мне мини-тест по Science!",
-      "Как занять 1-е место и выиграть Alpen Gold?",
+      "Объясни тему по математике шаг за шагом",
+      "Давай просто поболтаем про школьную жизнь )))",
     ],
+
+    // Global Class Chat
+    chatTitle: "Общий чат класса MYP 3",
+    chatSubtitle: "Общий чат всех учеников MYP 3 в реальном времени",
+    chatArniTip:
+      "Фишка: напиши @Arni в любом сообщении — и ИИ Arni сам ответит прямо в общий чат!",
+    chatEmptyTitle: "Начни общение в чате MYP 3!",
+    chatEmptyDesc:
+      "Напиши привет одноклассникам или упомяни @Arni, чтобы задать вопрос вместе.",
+    chatPlaceholder: "Написать в чат MYP 3... (добавь @Arni, чтобы спросить ИИ)",
+    chatLoginPrompt: "Войди в свой аккаунт ученика, чтобы писать в общий чат MYP 3.",
+    chatSendError: "Не удалось отправить сообщение. Попробуй ещё раз.",
+    chatDeleteConfirm: "Удалить это сообщение из чата класса?",
   },
 } as const;
 

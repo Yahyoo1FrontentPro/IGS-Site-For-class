@@ -4,15 +4,21 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BookOpen,
   Bot,
+  Brain,
+  FileEdit,
+  HelpCircle,
   Loader2,
   LogIn,
+  MessageCircle,
   RotateCcw,
   Send,
   Sparkles,
   User,
 } from "lucide-react";
 import { SessionUser } from "@/types";
+import { ArniSkillMode } from "@/lib/arni";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -22,56 +28,116 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  model?: string;
 }
 
-interface KrisaChatClientProps {
+interface ArniChatClientProps {
   sessionUser: SessionUser | null;
 }
 
-const STORAGE_KEY = "igs-myp3-krisa-chat-v1";
+const STORAGE_KEY = "igs-myp3-arni-chat-v1";
+
+function renderInline(line: string) {
+  const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return tokens.map((tok, idx) => {
+    if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
+      return (
+        <strong key={idx} className="font-extrabold">
+          {tok.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (tok.startsWith("`") && tok.endsWith("`") && tok.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[0.88em] dark:bg-white/15"
+        >
+          {tok.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{tok}</React.Fragment>;
+  });
+}
 
 function renderFormattedText(text: string) {
-  // Lightweight inline bold (**text**) and code (`code`) renderer
-  const lines = text.split("\n");
-  return lines.map((line, lineIdx) => {
-    const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  // Handle fenced code blocks ```...``` and markdown-lite lines
+  const blocks = text.split(/(```[\s\S]*?```)/g);
+  return blocks.map((block, bIdx) => {
+    if (block.startsWith("```") && block.endsWith("```")) {
+      const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, "");
+      return (
+        <pre
+          key={bIdx}
+          className="my-2 overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-xs text-slate-100 dark:bg-black/60"
+        >
+          <code>{inner}</code>
+        </pre>
+      );
+    }
+
+    const lines = block.split("\n");
     return (
-      <React.Fragment key={lineIdx}>
-        {tokens.map((tok, tokIdx) => {
-          if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
+      <React.Fragment key={bIdx}>
+        {lines.map((line, lIdx) => {
+          const trimmed = line.trim();
+          if (trimmed.startsWith("### ")) {
             return (
-              <strong key={tokIdx} className="font-extrabold">
-                {tok.slice(2, -2)}
-              </strong>
+              <p key={lIdx} className="mt-2 font-black text-indigo-700 dark:text-indigo-300">
+                {renderInline(trimmed.slice(4))}
+              </p>
             );
           }
-          if (tok.startsWith("`") && tok.endsWith("`") && tok.length > 2) {
+          if (trimmed.startsWith("## ")) {
             return (
-              <code
-                key={tokIdx}
-                className="rounded bg-black/10 px-1 py-0.5 font-mono text-[0.9em] dark:bg-white/15"
-              >
-                {tok.slice(1, -1)}
-              </code>
+              <p key={lIdx} className="mt-2 text-base font-black">
+                {renderInline(trimmed.slice(3))}
+              </p>
             );
           }
-          return <React.Fragment key={tokIdx}>{tok}</React.Fragment>;
+          if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+            return (
+              <div key={lIdx} className="flex items-start gap-2 pl-1">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60" />
+                <span>{renderInline(trimmed.slice(2))}</span>
+              </div>
+            );
+          }
+          return (
+            <React.Fragment key={lIdx}>
+              {renderInline(line)}
+              {lIdx < lines.length - 1 && <br />}
+            </React.Fragment>
+          );
         })}
-        {lineIdx < lines.length - 1 && <br />}
       </React.Fragment>
     );
   });
 }
 
-export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
+export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
   const { lang, t } = useLanguage();
   const hideHeaderOnMobile = useHideOnMobileScroll();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [skillMode, setSkillMode] = useState<ArniSkillMode>("general");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const skillOptions: {
+    id: ArniSkillMode;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: "general", label: t.arniModeGeneral, icon: Sparkles },
+    { id: "homework", label: t.arniModeHomework, icon: BookOpen },
+    { id: "quiz", label: t.arniModeQuiz, icon: Brain },
+    { id: "explain", label: t.arniModeExplain, icon: HelpCircle },
+    { id: "writing", label: t.arniModeWriting, icon: FileEdit },
+  ];
 
   useEffect(() => {
     try {
@@ -97,10 +163,11 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const sendMessage = async (textToSend: string) => {
+  const sendMessage = async (textToSend: string, overrideMode?: ArniSkillMode) => {
     const trimmed = textToSend.trim();
     if (!trimmed || loading) return;
 
+    const activeMode = overrideMode ?? skillMode;
     setErrorMsg(null);
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -113,18 +180,23 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/krisa", {
+      const res = await fetch("/api/arni", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lang,
+          mode: activeMode,
           messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
         }),
       });
 
-      const data = (await res.json()) as { reply?: string; error?: string };
+      const data = (await res.json()) as {
+        reply?: string;
+        model?: string;
+        error?: string;
+      };
       if (!res.ok || !data.reply) {
-        setErrorMsg(data.error ?? t.krisaErrorGeneric);
+        setErrorMsg(data.error ?? t.arniErrorGeneric);
         return;
       }
 
@@ -134,10 +206,11 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
           id: `a-${Date.now()}`,
           role: "assistant",
           text: data.reply!,
+          model: data.model,
         },
       ]);
     } catch {
-      setErrorMsg(t.krisaErrorGeneric);
+      setErrorMsg(t.arniErrorGeneric);
     } finally {
       setLoading(false);
     }
@@ -182,7 +255,7 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-sm font-black text-slate-900 sm:text-base dark:text-white">
-                    {t.krisaTitle}
+                    {t.arniTitle}
                   </h1>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -190,13 +263,21 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {t.krisaSubtitle}
+                  {t.arniSubtitle}
                 </p>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              {t.navClassChat}
+            </Link>
+
             {messages.length > 0 && (
               <button
                 type="button"
@@ -204,7 +285,7 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                {t.krisaNewChat}
+                {t.arniNewChat}
               </button>
             )}
 
@@ -232,22 +313,45 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
       </header>
 
       {/* Main Chat Canvas */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-5 sm:px-6">
+        {/* Skill Mode Selector Pills */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {skillOptions.map((opt) => {
+            const Icon = opt.icon;
+            const active = skillMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSkillMode(opt.id)}
+                className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold transition ${
+                  active
+                    ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex-1 space-y-4 pb-6">
           {messages.length === 0 ? (
-            <section className="mx-auto mt-4 max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-slate-800 dark:bg-navy-900">
+            <section className="mx-auto mt-2 max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-slate-800 dark:bg-navy-900">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-lg">
                 <Sparkles className="h-8 w-8" />
               </div>
               <h2 className="mt-4 text-2xl font-black text-slate-900 dark:text-white">
-                {t.krisaWelcomeTitle}
+                {t.arniWelcomeTitle}
               </h2>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {t.krisaWelcomeDesc}
+                {t.arniWelcomeDesc}
               </p>
 
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                {t.krisaSuggestions.map((prompt) => (
+                {t.arniSuggestions.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -276,16 +380,18 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
                   )}
 
                   <div
-                    className={`max-w-[85%] rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm sm:max-w-[75%] ${
+                    className={`max-w-[86%] rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm sm:max-w-[78%] ${
                       isUser
                         ? "rounded-tr-md bg-gradient-to-br from-navy-800 to-blue-700 text-white dark:from-blue-600 dark:to-indigo-600"
                         : "rounded-tl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-800 dark:bg-navy-900 dark:text-slate-100"
                     }`}
                   >
                     {!isUser && (
-                      <p className="mb-1 text-[11px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400">
-                        Krisa AI
-                      </p>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                          Arni AI
+                        </p>
+                      </div>
                     )}
                     <div className="break-words">{renderFormattedText(m.text)}</div>
                   </div>
@@ -307,7 +413,7 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
               </div>
               <div className="inline-flex items-center gap-2 rounded-3xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-navy-900 dark:text-slate-400">
                 <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
-                {t.krisaThinking}
+                {t.arniThinking}
               </div>
             </div>
           )}
@@ -336,7 +442,7 @@ export function KrisaChatClient({ sessionUser }: KrisaChatClientProps) {
                 void sendMessage(input);
               }
             }}
-            placeholder={t.krisaPlaceholder}
+            placeholder={t.arniPlaceholder}
             className="max-h-36 flex-1 resize-none bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
           />
           <button

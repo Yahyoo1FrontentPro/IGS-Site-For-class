@@ -19,6 +19,7 @@ import {
   LogIn,
   LogOut,
   Medal,
+  MessageCircle,
   MonitorPlay,
   RefreshCw,
   Search,
@@ -279,11 +280,19 @@ export function PublicDashboardClient({
             </Link>
 
             <Link
-              href="/krisa"
+              href="/chat"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-100 sm:text-sm dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>{t.navClassChat}</span>
+            </Link>
+
+            <Link
+              href="/arni"
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 sm:text-sm"
             >
               <Bot className="h-4 w-4" />
-              <span>{t.navKrisa}</span>
+              <span>{t.navArni}</span>
             </Link>
 
             <Link

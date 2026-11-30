@@ -19,9 +19,9 @@ interface MiniMsg {
   text: string;
 }
 
-const STORAGE_KEY = "igs-myp3-krisa-chat-v1";
+const STORAGE_KEY = "igs-myp3-arni-chat-v1";
 
-export function KrisaFloatingWidget() {
+export function ArniFloatingWidget() {
   const pathname = usePathname();
   const { lang, t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -50,8 +50,12 @@ export function KrisaFloatingWidget() {
     }
   }, [messages, loading, open]);
 
-  // Don't show floating widget on full Krisa page or TV display mode
-  if (pathname === "/krisa" || pathname === "/tv") {
+  if (
+    pathname === "/arni" ||
+    pathname === "/krisa" ||
+    pathname === "/chat" ||
+    pathname === "/tv"
+  ) {
     return null;
   }
 
@@ -69,17 +73,18 @@ export function KrisaFloatingWidget() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/krisa", {
+      const res = await fetch("/api/arni", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lang,
+          mode: "general",
           messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
         }),
       });
       const data = (await res.json()) as { reply?: string; error?: string };
       if (!res.ok || !data.reply) {
-        setErrorMsg(data.error ?? t.krisaErrorGeneric);
+        setErrorMsg(data.error ?? t.arniErrorGeneric);
         return;
       }
 
@@ -97,7 +102,7 @@ export function KrisaFloatingWidget() {
         // Ignore
       }
     } catch {
-      setErrorMsg(t.krisaErrorGeneric);
+      setErrorMsg(t.arniErrorGeneric);
     } finally {
       setLoading(false);
     }
@@ -114,15 +119,15 @@ export function KrisaFloatingWidget() {
                 <Bot className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-xs font-black leading-tight">Krisa AI</p>
+                <p className="text-xs font-black leading-tight">Arni AI</p>
                 <p className="text-[10px] text-indigo-100">
-                  {t.krisaMiniSubtitle}
+                  {t.arniMiniSubtitle}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1">
               <Link
-                href="/krisa"
+                href="/arni"
                 onClick={() => setOpen(false)}
                 title="Open full chat"
                 className="rounded-lg p-1.5 text-white/90 hover:bg-white/20"
@@ -146,10 +151,10 @@ export function KrisaFloatingWidget() {
               <div className="space-y-3 py-4 text-center">
                 <Sparkles className="mx-auto h-7 w-7 text-violet-500" />
                 <p className="font-bold text-slate-800 dark:text-slate-100">
-                  {t.krisaWelcomeTitle}
+                  {t.arniWelcomeTitle}
                 </p>
                 <div className="flex flex-wrap justify-center gap-1.5">
-                  {t.krisaSuggestions.slice(0, 3).map((s) => (
+                  {t.arniSuggestions.slice(0, 3).map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -185,7 +190,7 @@ export function KrisaFloatingWidget() {
             {loading && (
               <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-navy-950">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-600" />
-                {t.krisaThinking}
+                {t.arniThinking}
               </div>
             )}
 
@@ -209,7 +214,7 @@ export function KrisaFloatingWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={t.krisaPlaceholder}
+              placeholder={t.arniPlaceholder}
               className="flex-1 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:bg-navy-950 dark:text-white"
             />
             <button
@@ -228,7 +233,7 @@ export function KrisaFloatingWidget() {
           className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-4 py-3 text-xs font-extrabold text-white shadow-xl transition hover:scale-105 hover:shadow-2xl"
         >
           <Bot className="h-4 w-4" />
-          <span>{t.navKrisa}</span>
+          <span>{t.navArni}</span>
         </button>
       )}
     </div>
