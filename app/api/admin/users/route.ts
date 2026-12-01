@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   BUILTIN_ADMIN_USERNAME,
+  createSessionCookieValue,
   DEFAULT_STUDENT_PASSWORD_HASH,
   getSessionUser,
   isAdminAuthenticated,
+  SESSION_COOKIE_NAME,
 } from "@/lib/auth";
 import {
   generateId,
@@ -364,9 +366,26 @@ export async function PATCH(req: NextRequest) {
         .single();
 
       if (!res.error && res.data) {
-        return NextResponse.json({
-          user: mapUserSummary(res.data as Record<string, unknown>),
-        });
+        const mapped = mapUserSummary(res.data as Record<string, unknown>);
+        const response = NextResponse.json({ user: mapped });
+        if (mapped.id === currentUser.id) {
+          response.cookies.set({
+            name: SESSION_COOKIE_NAME,
+            value: createSessionCookieValue({
+              id: mapped.id,
+              username: mapped.username,
+              phone: mapped.phone,
+              role: mapped.role,
+              role_title: mapped.role_title ?? null,
+            }),
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            maxAge: 60 * 60 * 24 * 14,
+          });
+        }
+        return response;
       }
 
       // If role_title column hasn't been added yet, retry without role_title if other updates exist

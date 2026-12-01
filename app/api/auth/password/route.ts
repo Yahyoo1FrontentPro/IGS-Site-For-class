@@ -131,21 +131,38 @@ export async function PATCH(req: NextRequest) {
         .from("app_users")
         .update(updates)
         .eq("id", userRow.id)
-        .select("id, username, phone, role")
+        .select("id, username, phone, role, role_title")
         .single();
 
-      if (updateErr || !updated) {
+      let finalRow = updated as Record<string, unknown> | null;
+      let finalErr = updateErr;
+
+      if (finalErr?.message?.toLowerCase().includes("role_title")) {
+        const retry = await supabase
+          .from("app_users")
+          .select("id, username, phone, role")
+          .eq("id", userRow.id)
+          .single();
+        finalRow = retry.data as Record<string, unknown> | null;
+        finalErr = retry.error;
+      }
+
+      if (finalErr || !finalRow) {
         return NextResponse.json(
-          { error: updateErr?.message ?? "Failed to update account." },
+          { error: finalErr?.message ?? "Failed to update account." },
           { status: 500 }
         );
       }
 
       const updatedSession: SessionUser = {
-        id: updated.id as string,
-        username: updated.username as string,
-        phone: (updated.phone as string | null) ?? null,
-        role: (updated.role as "admin" | "student") ?? sessionUser.role,
+        id: finalRow.id as string,
+        username: finalRow.username as string,
+        phone: (finalRow.phone as string | null) ?? null,
+        role: (finalRow.role as "admin" | "student") ?? sessionUser.role,
+        role_title:
+          typeof finalRow.role_title === "string"
+            ? finalRow.role_title
+            : sessionUser.role_title ?? null,
       };
 
       const response = NextResponse.json({ user: updatedSession, updated: true });
@@ -207,6 +224,7 @@ export async function PATCH(req: NextRequest) {
       username: target.username,
       phone: target.phone,
       role: target.role,
+      role_title: target.role_title ?? sessionUser.role_title ?? null,
     };
 
     const response = NextResponse.json({ user: updatedSession, updated: true });

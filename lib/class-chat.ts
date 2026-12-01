@@ -74,8 +74,11 @@ export async function createClassChatMessage(input: {
       if (!error && data) {
         return mapRow(data as Record<string, unknown>);
       }
-    } catch {
-      // Fallback
+      if (error) {
+        console.error("[class-chat] insert error:", error.message);
+      }
+    } catch (err) {
+      console.error("[class-chat] insert exception:", err);
     }
   }
 

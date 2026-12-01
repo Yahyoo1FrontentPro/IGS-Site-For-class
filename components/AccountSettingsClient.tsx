@@ -150,7 +150,8 @@ export function AccountSettingsClient({ user }: { user: SessionUser }) {
                   @{user.username}
                 </h1>
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                  {user.role === "admin" ? "Class Leader Admin" : "MYP 3 Student"}
+                  {user.role_title ||
+                    (user.role === "admin" ? "Class Leader Admin" : "MYP 3 Student")}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">

@@ -109,9 +109,14 @@ export function ClassChatClient({
 
       setInput("");
       setMessages((prev) => {
-        const next = [...prev, data.message!];
-        if (data.arniReply) next.push(data.arniReply);
-        return next;
+        const byId = new Map<string, ClassChatMessage>();
+        for (const m of prev) byId.set(m.id, m);
+        byId.set(data.message!.id, data.message!);
+        if (data.arniReply) byId.set(data.arniReply.id, data.arniReply);
+        return Array.from(byId.values()).sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
       });
     } catch {
       setErrorMsg(t.chatSendError);

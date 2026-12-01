@@ -68,8 +68,11 @@ export async function createHomeworkAssignment(input: {
       if (!error && data) {
         return mapRow(data as Record<string, unknown>);
       }
-    } catch {
-      // Fallback to local store
+      if (error) {
+        console.error("[homework] insert error:", error.message);
+      }
+    } catch (err) {
+      console.error("[homework] insert exception:", err);
     }
   }
 

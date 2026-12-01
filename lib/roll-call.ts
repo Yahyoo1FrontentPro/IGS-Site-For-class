@@ -61,8 +61,11 @@ export async function fetchAllRollCalls(): Promise<RollCallEntry[]> {
       if (!error && data) {
         return data.map((r) => mapRollCallRow(r as Record<string, unknown>));
       }
-    } catch {
-      // Fallback
+      if (error) {
+        console.error("[roll-call] upsert error:", error.message);
+      }
+    } catch (err) {
+      console.error("[roll-call] upsert exception:", err);
     }
   }
 
@@ -103,8 +106,11 @@ export async function saveRollCallForDate(input: {
       if (!error && data) {
         return data.map((r) => mapRollCallRow(r as Record<string, unknown>));
       }
-    } catch {
-      // Fallback
+      if (error) {
+        console.error("[roll-call] upsert error:", error.message);
+      }
+    } catch (err) {
+      console.error("[roll-call] upsert exception:", err);
     }
   }
 

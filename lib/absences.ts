@@ -48,19 +48,39 @@ export async function fetchUserAbsences(userId: string, username: string): Promi
   if (isSupabaseAdminConfigured()) {
     try {
       const supabase = getSupabaseAdminClient();
-      const { data, error } = await supabase
-        .from("absence_reports")
-        .select("*")
-        .or(`user_id.eq.${userId},username.ilike.${username}`)
-        .order("absence_date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(50);
+      const [byIdRes, byNameRes] = await Promise.all([
+        supabase
+          .from("absence_reports")
+          .select("*")
+          .eq("user_id", userId)
+          .order("absence_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("absence_reports")
+          .select("*")
+          .ilike("username", username)
+          .order("absence_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(50),
+      ]);
 
-      if (!error && data) {
-        return data.map((row) => mapRow(row as Record<string, unknown>));
+      if (!byIdRes.error && !byNameRes.error) {
+        const merged = new Map<string, AbsenceReport>();
+        for (const row of [...(byIdRes.data ?? []), ...(byNameRes.data ?? [])]) {
+          const mapped = mapRow(row as Record<string, unknown>);
+          merged.set(mapped.id, mapped);
+        }
+        return Array.from(merged.values()).sort((a, b) => {
+          if (b.absence_date !== a.absence_date) {
+            return b.absence_date.localeCompare(a.absence_date);
+          }
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
       }
-    } catch {
-      // Fallback to local store
+      if (byIdRes.error) console.error("[absences] fetchUserAbsences error:", byIdRes.error.message);
+    } catch (err) {
+      console.error("[absences] fetchUserAbsences exception:", err);
     }
   }
 

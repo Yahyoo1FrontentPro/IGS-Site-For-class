@@ -12,6 +12,11 @@ DROP TABLE IF EXISTS public.subjects CASCADE;
 DROP TABLE IF EXISTS public.weeks CASCADE;
 DROP TABLE IF EXISTS public.teams CASCADE;
 DROP TABLE IF EXISTS public.schedules CASCADE;
+DROP TABLE IF EXISTS public.class_chat_messages CASCADE;
+DROP TABLE IF EXISTS public.homework_assignments CASCADE;
+DROP TABLE IF EXISTS public.lesson_incidents CASCADE;
+DROP TABLE IF EXISTS public.roll_calls CASCADE;
+DROP TABLE IF EXISTS public.absence_reports CASCADE;
 DROP TABLE IF EXISTS public.leader_votes CASCADE;
 DROP TABLE IF EXISTS public.leader_elections CASCADE;
 DROP TABLE IF EXISTS public.app_users CASCADE;
@@ -133,13 +138,70 @@ CREATE TABLE public.absence_reports (
 CREATE INDEX idx_absence_reports_date ON public.absence_reports(absence_date DESC, created_at DESC);
 CREATE INDEX idx_absence_reports_user_id ON public.absence_reports(user_id);
 
+-- 9. DAILY ROLL-CALL ATTENDANCE TABLE
+CREATE TABLE public.roll_calls (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  roll_date DATE NOT NULL,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'present' CHECK (status IN ('present', 'absent', 'late', 'excused')),
+  note TEXT,
+  recorded_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT roll_calls_unique_date_student UNIQUE (roll_date, student_id)
+);
+
+CREATE INDEX idx_roll_calls_date ON public.roll_calls(roll_date DESC, student_name ASC);
+
+-- 10. TEACHER NO-SHOW & CANCELLED CLASSES LOG TABLE
+CREATE TABLE public.lesson_incidents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  incident_date DATE NOT NULL,
+  incident_type TEXT NOT NULL CHECK (incident_type IN ('teacher_noshow', 'class_cancelled')),
+  subject_name TEXT NOT NULL,
+  teacher_name TEXT,
+  period_label TEXT,
+  notes TEXT,
+  recorded_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_lesson_incidents_date ON public.lesson_incidents(incident_date DESC, created_at DESC);
+
+-- 11. HOMEWORK ASSIGNMENTS TABLE
+CREATE TABLE public.homework_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  due_date DATE NOT NULL,
+  link_url TEXT,
+  created_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_homework_due_date ON public.homework_assignments(due_date ASC, created_at DESC);
+
+-- 12. MYP 3 GLOBAL CLASS CHAT TABLE
+CREATE TABLE public.class_chat_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  user_role TEXT NOT NULL DEFAULT 'student' CHECK (user_role IN ('admin', 'student', 'ai')),
+  role_title TEXT,
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_class_chat_created_at ON public.class_chat_messages(created_at DESC);
+
 -- ============================================================================
 -- TABLE & SCHEMA GRANTS FOR SUPABASE API ROLES
 -- ============================================================================
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-GRANT SELECT ON public.students, public.subjects, public.weeks, public.point_logs, public.schedules TO anon, authenticated;
-REVOKE ALL ON public.app_users FROM anon, authenticated;
+GRANT SELECT ON public.students, public.subjects, public.weeks, public.point_logs, public.schedules, public.homework_assignments, public.class_chat_messages TO anon, authenticated;
+REVOKE ALL ON public.app_users, public.absence_reports, public.roll_calls, public.lesson_incidents FROM anon, authenticated;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
 
@@ -153,6 +215,13 @@ ALTER TABLE public.subjects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.weeks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.point_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leader_elections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leader_votes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.absence_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roll_calls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lesson_incidents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.homework_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.class_chat_messages ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow service_role full access on app_users"
   ON public.app_users FOR ALL TO service_role USING (true) WITH CHECK (true);
@@ -186,6 +255,33 @@ CREATE POLICY "Allow service_role full access on point_logs"
 
 CREATE POLICY "Allow service_role full access on schedules"
   ON public.schedules FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow service_role full access on leader_elections"
+  ON public.leader_elections FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow service_role full access on leader_votes"
+  ON public.leader_votes FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow service_role full access on absence_reports"
+  ON public.absence_reports FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow service_role full access on roll_calls"
+  ON public.roll_calls FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow service_role full access on lesson_incidents"
+  ON public.lesson_incidents FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow public read access on homework_assignments"
+  ON public.homework_assignments FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY "Allow service_role full access on homework_assignments"
+  ON public.homework_assignments FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow public read access on class_chat_messages"
+  ON public.class_chat_messages FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY "Allow service_role full access on class_chat_messages"
+  ON public.class_chat_messages FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- ============================================================================
 -- SEED DATA: ADMIN, 19 SOLO STUDENTS (+ ACCOUNTS), 7 SUBJECTS & WEEK 1
