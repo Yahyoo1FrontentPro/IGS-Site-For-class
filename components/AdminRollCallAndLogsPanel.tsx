@@ -6,13 +6,19 @@ import {
   Ban,
   Calendar,
   CheckCheck,
+  CheckCircle2,
   ClipboardCheck,
   Clock,
+  Edit3,
+  Eye,
   Loader2,
   Plus,
   Save,
   Trash2,
+  UserCheck,
+  UserMinus,
   UserX,
+  X,
 } from "lucide-react";
 import {
   AbsenceReport,
@@ -67,22 +73,29 @@ export function AdminRollCallAndLogsPanel({
 
   // ---- PART A: ROLL-CALL STATE ----
   const [rollDate, setRollDate] = useState<string>(() => getTodayDateISO());
+  const [viewedHistoryDate, setViewedHistoryDate] = useState<string | null>(null);
   const [statusMap, setStatusMap] = useState<Record<string, RollCallStatus>>({});
   const [savingRollCall, setSavingRollCall] = useState<boolean>(false);
 
   // Sync statusMap whenever rollDate or rollCalls changes
   useEffect(() => {
-    const existingForDate = rollCalls.filter((r) => r.roll_date === rollDate);
+    const existingForDate = rollCalls.filter(
+      (r) => r.roll_date.slice(0, 10) === rollDate
+    );
     const nextMap: Record<string, RollCallStatus> = {};
     for (const st of activeStudents) {
-      const match = existingForDate.find((r) => r.student_id === st.id);
+      const match = existingForDate.find(
+        (r) =>
+          r.student_id === st.id ||
+          r.student_name.toLowerCase() === st.name.toLowerCase()
+      );
       if (match) {
         nextMap[st.id] = match.status;
       } else {
         // Pre-fill 'excused' if student submitted a self-reported absence for this date
         const reported = absences.find(
           (a) =>
-            a.absence_date === rollDate &&
+            a.absence_date.slice(0, 10) === rollDate &&
             a.username.toLowerCase() === st.name.toLowerCase()
         );
         nextMap[st.id] = reported ? "excused" : "present";
@@ -97,19 +110,40 @@ export function AdminRollCallAndLogsPanel({
       { present: number; late: number; absent: number; excused: number }
     >();
     for (const r of rollCalls) {
-      const curr = map.get(r.roll_date) ?? {
+      const dKey = r.roll_date.slice(0, 10);
+      const curr = map.get(dKey) ?? {
         present: 0,
         late: 0,
         absent: 0,
         excused: 0,
       };
       curr[r.status] += 1;
-      map.set(r.roll_date, curr);
+      map.set(dKey, curr);
     }
     return Array.from(map.entries())
       .sort((a, b) => b[0].localeCompare(a[0]))
-      .slice(0, 10);
+      .slice(0, 20);
   }, [rollCalls]);
+
+  const viewedDateEntries = useMemo(() => {
+    if (!viewedHistoryDate) return [];
+    return rollCalls
+      .filter((r) => r.roll_date.slice(0, 10) === viewedHistoryDate)
+      .sort((a, b) => a.student_name.localeCompare(b.student_name));
+  }, [rollCalls, viewedHistoryDate]);
+
+  const viewedDateGroups = useMemo(() => {
+    const groups: Record<RollCallStatus, RollCallEntry[]> = {
+      present: [],
+      late: [],
+      absent: [],
+      excused: [],
+    };
+    for (const entry of viewedDateEntries) {
+      groups[entry.status].push(entry);
+    }
+    return groups;
+  }, [viewedDateEntries]);
 
   const currentCounts = useMemo(() => {
     const counts = { present: 0, late: 0, absent: 0, excused: 0 };
@@ -157,8 +191,9 @@ export function AdminRollCallAndLogsPanel({
         return;
       }
 
-      const others = rollCalls.filter((r) => r.roll_date !== rollDate);
+      const others = rollCalls.filter((r) => r.roll_date.slice(0, 10) !== rollDate);
       onRollCallsChange([...data.entries, ...others]);
+      setViewedHistoryDate(rollDate);
       onNotify({
         title: `Roll-call saved for ${formatShortDate(rollDate)}`,
         subtitle: `${currentCounts.present} Present • ${currentCounts.late} Late • ${currentCounts.absent} Absent • ${currentCounts.excused} Excused`,
@@ -408,30 +443,213 @@ export function AdminRollCallAndLogsPanel({
 
         {/* Past Roll-Call Dates History */}
         {rollCallSummaryByDate.length > 0 && (
-          <div className="mt-6 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {t.rcSavedDates}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {rollCallSummaryByDate.map(([dateStr, counts]) => (
-                <button
-                  key={dateStr}
-                  type="button"
-                  onClick={() => setRollDate(dateStr)}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                    rollDate === dateStr
-                      ? "border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
-                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-300"
-                  }`}
-                >
-                  <Calendar className="h-3.5 w-3.5" />
-                  <span>{formatShortDate(dateStr)}</span>
-                  <span className="text-[10px] opacity-80">
-                    ({counts.present}P / {counts.late}L / {counts.absent}A / {counts.excused}E)
-                  </span>
-                </button>
-              ))}
+          <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  {t.rcSavedDates} ({rollCallSummaryByDate.length})
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t.rcClickDateHint}
+                </p>
+              </div>
             </div>
+
+            <div className="flex flex-wrap gap-2">
+              {rollCallSummaryByDate.map(([dateStr, counts]) => {
+                const isViewed = viewedHistoryDate === dateStr;
+                return (
+                  <button
+                    key={dateStr}
+                    type="button"
+                    onClick={() =>
+                      setViewedHistoryDate((prev) =>
+                        prev === dateStr ? null : dateStr
+                      )
+                    }
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                      isViewed
+                        ? "border-blue-500 bg-blue-600 text-white shadow-sm"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-200 dark:hover:border-blue-700"
+                    }`}
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span>{formatShortDate(dateStr)}</span>
+                    <span
+                      className={`text-[10px] ${
+                        isViewed ? "text-blue-100" : "opacity-80"
+                      }`}
+                    >
+                      ({counts.present}P / {counts.late}L / {counts.absent}A /{" "}
+                      {counts.excused}E)
+                    </span>
+                    <Eye className="h-3.5 w-3.5 opacity-80" />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Detailed Day Attendance Breakdown Panel */}
+            {viewedHistoryDate && viewedDateEntries.length > 0 && (
+              <div className="mt-4 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/60 via-white to-white p-5 shadow-sm dark:border-blue-800/60 dark:from-blue-950/30 dark:via-navy-950 dark:to-navy-950">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 dark:border-slate-800">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
+                      <Calendar className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      {t.rcDetailsFor} {formatShortDate(viewedHistoryDate)}
+                    </h3>
+                    {viewedDateEntries[0]?.recorded_by && (
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {t.rcRecordedBy} @{viewedDateEntries[0].recorded_by} •{" "}
+                        {viewedDateEntries.length} {t.dashStudentsCount}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRollDate(viewedHistoryDate);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      {t.rcEditDateBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewedHistoryDate(null)}
+                      aria-label="Close day report"
+                      className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-800"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4 Status Breakdown Cards: Late, Absent, Excused, Present */}
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {/* LATE */}
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/25">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                        <Clock className="h-4 w-4" />
+                        {t.rcLate}
+                      </span>
+                      <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white">
+                        {viewedDateGroups.late.length}
+                      </span>
+                    </div>
+                    {viewedDateGroups.late.length === 0 ? (
+                      <p className="mt-2 text-xs italic text-amber-700/70 dark:text-amber-400/70">
+                        {t.rcNoneInGroup}
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {viewedDateGroups.late.map((entry) => (
+                          <span
+                            key={entry.id}
+                            className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-900 dark:border-amber-800 dark:bg-navy-900 dark:text-amber-200"
+                          >
+                            {entry.student_name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ABSENT */}
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5 dark:border-rose-900/50 dark:bg-rose-950/25">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
+                        <UserX className="h-4 w-4" />
+                        {t.rcAbsent}
+                      </span>
+                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-black text-white">
+                        {viewedDateGroups.absent.length}
+                      </span>
+                    </div>
+                    {viewedDateGroups.absent.length === 0 ? (
+                      <p className="mt-2 text-xs italic text-rose-700/70 dark:text-rose-400/70">
+                        {t.rcNoneInGroup}
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {viewedDateGroups.absent.map((entry) => (
+                          <span
+                            key={entry.id}
+                            className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-rose-900 dark:border-rose-800 dark:bg-navy-900 dark:text-rose-200"
+                          >
+                            {entry.student_name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* EXCUSED */}
+                  <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 dark:border-blue-900/50 dark:bg-blue-950/25">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                        <UserMinus className="h-4 w-4" />
+                        {t.rcExcused}
+                      </span>
+                      <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-black text-white">
+                        {viewedDateGroups.excused.length}
+                      </span>
+                    </div>
+                    {viewedDateGroups.excused.length === 0 ? (
+                      <p className="mt-2 text-xs italic text-blue-700/70 dark:text-blue-400/70">
+                        {t.rcNoneInGroup}
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {viewedDateGroups.excused.map((entry) => (
+                          <span
+                            key={entry.id}
+                            className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-bold text-blue-900 dark:border-blue-800 dark:bg-navy-900 dark:text-blue-200"
+                          >
+                            {entry.student_name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* PRESENT */}
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                        <UserCheck className="h-4 w-4" />
+                        {t.rcPresent}
+                      </span>
+                      <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-black text-white">
+                        {viewedDateGroups.present.length}
+                      </span>
+                    </div>
+                    {viewedDateGroups.present.length === 0 ? (
+                      <p className="mt-2 text-xs italic text-emerald-700/70 dark:text-emerald-400/70">
+                        {t.rcNoneInGroup}
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {viewedDateGroups.present.map((entry) => (
+                          <span
+                            key={entry.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-900 dark:border-emerald-800 dark:bg-navy-900 dark:text-emerald-200"
+                          >
+                            <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                            {entry.student_name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>

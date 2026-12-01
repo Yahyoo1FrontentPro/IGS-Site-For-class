@@ -273,6 +273,11 @@ export const TRANSLATIONS = {
     rcAbsent: "Absent",
     rcExcused: "Excused",
     rcReportedAbsent: "Reported Absent",
+    rcClickDateHint: "Click any saved date to view who was present, late, absent, or excused:",
+    rcDetailsFor: "Attendance Report for",
+    rcRecordedBy: "Recorded by",
+    rcEditDateBtn: "Edit This Date",
+    rcNoneInGroup: "None",
     incTitle: "Teacher No-Show & Cancelled Classes Log",
     incSubtitle:
       "Record when a teacher does not show up or a lesson does not take place — full history is preserved",
@@ -611,6 +616,11 @@ export const TRANSLATIONS = {
     rcAbsent: "Отсутствует",
     rcExcused: "Уважит.",
     rcReportedAbsent: "Предупредил",
+    rcClickDateHint: "Нажмите на любую сохранённую дату, чтобы увидеть, кто был, опоздал или отсутствовал:",
+    rcDetailsFor: "Отчёт посещаемости за",
+    rcRecordedBy: "Отметил",
+    rcEditDateBtn: "Редактировать дату",
+    rcNoneInGroup: "Никого",
     incTitle: "Журнал неявок учителей и отменённых уроков",
     incSubtitle:
       "Фиксируйте случаи, когда учитель не пришёл или урок не состоялся — вся история сохраняется",
