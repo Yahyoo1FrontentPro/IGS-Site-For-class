@@ -21,6 +21,7 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  Menu,
   Plus,
   RotateCcw,
   Search,
@@ -185,6 +186,7 @@ export function AdminPanelClient({
   );
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
+  const [mobileAdminMenuOpen, setMobileAdminMenuOpen] = useState<boolean>(false);
 
   const activeWeek = useMemo(
     () => weeks.find((w) => w.is_active) ?? weeks[weeks.length - 1],
@@ -860,7 +862,87 @@ export function AdminPanelClient({
           hideHeaderOnMobile ? "-translate-y-full md:translate-y-0" : "translate-y-0"
         }`}
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+        {/* MOBILE COMPACT ADMIN HEADER (< 768px only) */}
+        <div className="md:hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                href="/"
+                aria-label={t.navPublicHub}
+                className="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-black text-slate-900 dark:text-white">
+                  {t.adminTitle}
+                </h1>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  @{currentUser.username} • {activeWeek?.name ?? "MYP 3"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <LanguageToggle />
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={() => setMobileAdminMenuOpen(true)}
+                aria-label={t.navMenu}
+                className="relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-sm dark:border-slate-700 dark:bg-navy-800 dark:text-slate-100"
+              >
+                <Menu className="h-5 w-5" />
+                {pendingAbsencesCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-black text-white">
+                    {pendingAbsencesCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Single-row horizontally scrollable tab pills on mobile */}
+          <div className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 px-4 py-2 dark:border-slate-800">
+            {(
+              [
+                { id: "daily", label: t.adminTabDaily, icon: Zap },
+                { id: "homework", label: t.adminTabHomework, icon: BookMarked },
+                { id: "rollcall", label: t.adminTabRollCall, icon: ClipboardCheck },
+                { id: "schedules", label: t.adminTabSchedules, icon: CalendarDays },
+                { id: "voting", label: t.adminTabVoting, icon: Vote },
+                { id: "absences", label: t.adminTabAbsences, icon: CalendarX2 },
+                { id: "manage", label: t.adminTabManage, icon: Settings },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                    isSelected
+                      ? "bg-navy-800 text-white shadow-sm dark:bg-blue-600"
+                      : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-300"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tab.label}</span>
+                  {tab.id === "absences" && pendingAbsencesCount > 0 && (
+                    <span className="rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
+                      {pendingAbsencesCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* DESKTOP & LAPTOP ADMIN HEADER (>= 768px — 100% unchanged) */}
+        <div className="mx-auto hidden max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 md:flex lg:px-8">
           <div className="flex items-center gap-3">
             <Link
               href="/"
@@ -2009,6 +2091,109 @@ export function AdminPanelClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE ADMIN SLIDE-OVER DRAWER (< 768px only) */}
+      {mobileAdminMenuOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end md:hidden">
+          <div
+            onClick={() => setMobileAdminMenuOpen(false)}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-white shadow-2xl dark:bg-navy-900">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
+              <div>
+                <p className="text-sm font-black text-slate-900 dark:text-white">
+                  {t.adminTitle}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  @{currentUser.username}
+                  {currentUser.role_title ? ` • ${currentUser.role_title}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileAdminMenuOpen(false)}
+                aria-label="Close admin menu"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-1.5 p-3">
+              {(
+                [
+                  { id: "daily", label: t.adminTabDaily, icon: Zap },
+                  { id: "homework", label: t.adminTabHomework, icon: BookMarked },
+                  { id: "rollcall", label: t.adminTabRollCall, icon: ClipboardCheck },
+                  { id: "schedules", label: t.adminTabSchedules, icon: CalendarDays },
+                  { id: "voting", label: t.adminTabVoting, icon: Vote },
+                  { id: "absences", label: t.adminTabAbsences, icon: CalendarX2 },
+                  { id: "manage", label: t.adminTabManage, icon: Settings },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const isSelected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setMobileAdminMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-3 text-xs font-bold transition ${
+                      isSelected
+                        ? "bg-navy-800 text-white shadow-sm dark:bg-blue-600"
+                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4" />
+                      {tab.label}
+                    </span>
+                    {tab.id === "absences" && pendingAbsencesCount > 0 && (
+                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
+                        {pendingAbsencesCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
+              <Link
+                href="/account"
+                onClick={() => setMobileAdminMenuOpen(false)}
+                className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-200"
+              >
+                <KeyRound className="h-4 w-4" />
+                {t.navPassword}
+              </Link>
+              <Link
+                href="/"
+                onClick={() => setMobileAdminMenuOpen(false)}
+                className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {t.navPublicHub}
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileAdminMenuOpen(false);
+                  void handleLogout();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+              >
+                <LogOut className="h-4 w-4" />
+                {t.navLogout}
+              </button>
+            </div>
           </div>
         </div>
       )}

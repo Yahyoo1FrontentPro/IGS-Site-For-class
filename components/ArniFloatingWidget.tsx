@@ -109,7 +109,11 @@ export function ArniFloatingWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-40">
+    <div
+      className={`fixed bottom-4 right-4 z-40 ${
+        pathname === "/" ? "hidden md:block" : ""
+      }`}
+    >
       {open ? (
         <div className="flex h-[480px] w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-navy-900">
           {/* Header */}

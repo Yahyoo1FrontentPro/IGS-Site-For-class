@@ -149,7 +149,52 @@ export function ClassChatClient({
           hideHeaderOnMobile ? "-translate-y-full md:translate-y-0" : "translate-y-0"
         }`}
       >
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        {/* MOBILE COMPACT HEADER (< 768px only) */}
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5 md:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link
+              href="/"
+              aria-label={t.navBackToHub}
+              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="truncate text-sm font-black text-slate-900 dark:text-white">
+                  {t.chatTitle}
+                </h1>
+                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void fetchLatest(true)}
+              disabled={syncing}
+              aria-label="Refresh messages"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${syncing ? "animate-spin text-emerald-600" : ""}`}
+              />
+            </button>
+            <Link
+              href="/arni"
+              aria-label={t.navArni}
+              className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 p-2 text-white shadow-sm"
+            >
+              <Bot className="h-4 w-4" />
+            </Link>
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+        </div>
+
+        {/* DESKTOP & LAPTOP HEADER (>= 768px — 100% unchanged) */}
+        <div className="mx-auto hidden max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 md:flex">
           <div className="flex items-center gap-3">
             <Link
               href="/"

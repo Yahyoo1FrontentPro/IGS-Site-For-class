@@ -25,6 +25,14 @@ export const TRANSLATIONS = {
     navPublicHub: "Public Hub",
     navPassword: "Password",
     navLogout: "Logout",
+    navMore: "More",
+    navMenu: "Menu",
+    navHubShort: "Hub",
+    navHwShort: "HW",
+    navChatShort: "Chat",
+    navArniShort: "Arni",
+    navQuickActions: "All Features",
+    navWeekFilter: "Week & Refresh",
 
     // Public Dashboard
     dashAllTimeStandings: "All-Time Solo Standings",
@@ -355,6 +363,14 @@ export const TRANSLATIONS = {
     navPublicHub: "На главную",
     navPassword: "Пароль",
     navLogout: "Выйти",
+    navMore: "Ещё",
+    navMenu: "Меню",
+    navHubShort: "Главная",
+    navHwShort: "ДЗ",
+    navChatShort: "Чат",
+    navArniShort: "Arni",
+    navQuickActions: "Все разделы",
+    navWeekFilter: "Неделя и обновление",
 
     // Public Dashboard
     dashAllTimeStandings: "Общий рейтинг за всё время",

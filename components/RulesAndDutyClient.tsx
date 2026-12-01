@@ -64,7 +64,66 @@ export function RulesAndDutyClient({
           hideHeaderOnMobile ? "-translate-y-full md:translate-y-0" : "translate-y-0"
         }`}
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+        {/* MOBILE COMPACT HEADER (< 768px only) */}
+        <div className="md:hidden">
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                href="/"
+                aria-label={t.navBackToHub}
+                className="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+              <h1 className="truncate text-sm font-black text-slate-900 dark:text-white">
+                {t.navRulesDuty}
+              </h1>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <LanguageToggle />
+              <ThemeToggle />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 border-t border-slate-100 bg-slate-50/80 px-3 py-1.5 dark:border-slate-800 dark:bg-navy-950/60">
+            <button
+              type="button"
+              onClick={() => setView("all")}
+              className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                view === "all"
+                  ? "bg-white text-navy-900 shadow-sm dark:bg-blue-600 dark:text-white"
+                  : "text-slate-600 dark:text-slate-400"
+              }`}
+            >
+              {t.rulesTabAll}
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("rules")}
+              className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                view === "rules"
+                  ? "bg-white text-navy-900 shadow-sm dark:bg-blue-600 dark:text-white"
+                  : "text-slate-600 dark:text-slate-400"
+              }`}
+            >
+              {t.rulesTabRules}
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("duty")}
+              className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                view === "duty"
+                  ? "bg-white text-navy-900 shadow-sm dark:bg-blue-600 dark:text-white"
+                  : "text-slate-600 dark:text-slate-400"
+              }`}
+            >
+              {t.rulesTabDuty}
+            </button>
+          </div>
+        </div>
+
+        {/* DESKTOP & LAPTOP HEADER (>= 768px — 100% unchanged) */}
+        <div className="mx-auto hidden max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 md:flex lg:px-8">
           <div className="flex items-center gap-3">
             <Link
               href="/"

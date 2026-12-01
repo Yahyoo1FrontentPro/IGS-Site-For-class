@@ -16,9 +16,11 @@ import {
   Crown,
   FileText,
   GraduationCap,
+  Home,
   LogIn,
   LogOut,
   Medal,
+  Menu,
   MessageCircle,
   MonitorPlay,
   RefreshCw,
@@ -31,6 +33,7 @@ import {
   User,
   UserPlus,
   Vote,
+  X,
 } from "lucide-react";
 import { ElectionState, HubDataset, SessionUser } from "@/types";
 import {
@@ -81,6 +84,7 @@ export function PublicDashboardClient({
   const [selectedSubjectFilter, setSelectedSubjectFilter] =
     useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   const weekPointLogs = useMemo(
     () => filterByWeek(dataset.pointLogs, selectedWeekId),
@@ -190,14 +194,50 @@ export function PublicDashboardClient({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-navy-950">
+    <div className="min-h-screen bg-slate-50 pb-20 md:pb-0 dark:bg-navy-950">
       {/* Top School Navigation Header */}
       <header
         className={`sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md transition-transform duration-300 ease-in-out dark:border-slate-800/80 dark:bg-navy-900/95 ${
           hideHeaderOnMobile ? "-translate-y-full md:translate-y-0" : "translate-y-0"
         }`}
       >
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+        {/* MOBILE COMPACT HEADER (< 768px only) */}
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy-800 to-blue-700 text-white shadow-sm">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-black tracking-tight text-slate-900 dark:text-white">
+                IGS MYP 3 Hub
+              </h1>
+              <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {selectedWeekId === "all"
+                  ? t.allTimeCumulative
+                  : selectedWeekObj?.name ?? t.dashWeeklyView}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageToggle />
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label={t.navMenu}
+              className="relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-sm transition hover:bg-slate-100 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-100"
+            >
+              <Menu className="h-5 w-5" />
+              {electionState.openElection && (
+                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-navy-900" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* DESKTOP & LAPTOP HEADER (>= 768px — 100% unchanged) */}
+        <div className="mx-auto hidden max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 md:flex lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex items-center gap-3.5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy-800 to-blue-700 text-white shadow-md">
               <GraduationCap className="h-6 w-6" />
@@ -965,6 +1005,296 @@ export function PublicDashboardClient({
           Maintained by Class Leaders Yahyo &amp; Fazliya
         </p>
       </footer>
+
+      {/* MOBILE SLIDE-OVER NAVIGATION DRAWER (< 768px only) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end md:hidden">
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 flex h-full w-80 max-w-[88vw] flex-col overflow-y-auto bg-white shadow-2xl dark:bg-navy-900">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-navy-800 to-blue-700 text-white">
+                  <GraduationCap className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-black text-slate-900 dark:text-white">
+                    IGS MYP 3 Hub
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {t.leadersBadge}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 p-4">
+              {/* Account Card */}
+              {sessionUser ? (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-navy-950">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href="/account"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-w-0 items-center gap-2.5"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                        <User className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                          @{sessionUser.username}
+                        </p>
+                        <p className="truncate text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                          {sessionUser.role_title ||
+                            (sessionUser.role === "admin" ? "Admin" : "Student")}
+                        </p>
+                      </div>
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        void handleLogout();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      {t.navLogout}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-800 px-3 py-2.5 text-xs font-bold text-white shadow-sm dark:bg-blue-600"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    {t.navLogIn}
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    {t.navRegister}
+                  </Link>
+                </div>
+              )}
+
+              {/* Week Selector & Refresh */}
+              <div>
+                <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  {t.navWeekFilter}
+                </p>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Calendar className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <select
+                      aria-label="Select week mobile"
+                      value={selectedWeekId}
+                      onChange={(e) => setSelectedWeekId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-100"
+                    >
+                      {dataset.weeks.map((week) => (
+                        <option key={week.id} value={week.id}>
+                          {week.name}
+                          {week.is_active ? ` ${t.activeSuffix}` : ""}
+                        </option>
+                      ))}
+                      <option value="all">{t.allTimeCumulative}</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRefresh}
+                    disabled={isRefreshing}
+                    title="Refresh live scores"
+                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-700 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-200"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${isRefreshing ? "animate-spin text-blue-600" : ""}`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* All Features Grid */}
+              <div>
+                <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  {t.navQuickActions}
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/homework"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-indigo-200 bg-indigo-50/80 px-3 py-3 text-xs font-bold text-indigo-800 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200"
+                  >
+                    <BookMarked className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{t.navHomework}</span>
+                  </Link>
+
+                  <Link
+                    href="/chat"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{t.navClassChat}</span>
+                  </Link>
+
+                  <Link
+                    href="/arni"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-blue-600 px-3 py-3 text-xs font-bold text-white shadow-sm"
+                  >
+                    <Bot className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{t.navArni}</span>
+                  </Link>
+
+                  <Link
+                    href="/schedule"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-navy-950 dark:text-slate-200"
+                  >
+                    <CalendarDays className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+                    <span className="truncate">{t.navSchedule}</span>
+                  </Link>
+
+                  <Link
+                    href="/rules"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-navy-950 dark:text-slate-200"
+                  >
+                    <BookOpenCheck className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span className="truncate">{t.navRulesDuty}</span>
+                  </Link>
+
+                  <Link
+                    href="/vote"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-xs font-bold ${
+                      electionState.openElection
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        : "border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-navy-950 dark:text-slate-200"
+                    }`}
+                  >
+                    <Vote className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    <span className="truncate">
+                      {electionState.openElection ? t.navVoteOpen : t.navVote}
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/absence"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/80 px-3 py-3 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+                  >
+                    <CalendarX2 className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{t.navReportAbsence}</span>
+                  </Link>
+
+                  <Link
+                    href={`/report?week=${encodeURIComponent(selectedWeekId)}`}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-navy-950 dark:text-slate-200"
+                  >
+                    <FileText className="h-4 w-4 shrink-0 text-slate-500" />
+                    <span className="truncate">{t.navReport}</span>
+                  </Link>
+
+                  <Link
+                    href="/tv"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl bg-indigo-600 px-3 py-3 text-xs font-bold text-white shadow-sm"
+                  >
+                    <MonitorPlay className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{t.navTvMode}</span>
+                  </Link>
+
+                  {sessionUser?.role === "admin" && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-2xl bg-navy-800 px-3 py-3 text-xs font-bold text-white shadow-sm dark:bg-blue-600"
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{t.navAdmin}</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (< 768px only) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 py-1.5 backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-navy-900/95"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+          <Link
+            href="/"
+            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-extrabold text-blue-700 dark:text-blue-400"
+          >
+            <Home className="h-5 w-5" />
+            <span>{t.navHubShort}</span>
+          </Link>
+
+          <Link
+            href="/homework"
+            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold text-slate-600 hover:text-indigo-700 dark:text-slate-300"
+          >
+            <BookMarked className="h-5 w-5" />
+            <span>{t.navHwShort}</span>
+          </Link>
+
+          <Link
+            href="/chat"
+            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold text-slate-600 hover:text-emerald-700 dark:text-slate-300"
+          >
+            <MessageCircle className="h-5 w-5" />
+            <span>{t.navChatShort}</span>
+          </Link>
+
+          <Link
+            href="/arni"
+            className="flex flex-col items-center justify-center gap-0.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 py-1.5 text-[10px] font-extrabold text-white shadow-sm"
+          >
+            <Bot className="h-5 w-5" />
+            <span>{t.navArniShort}</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300"
+          >
+            <Menu className="h-5 w-5" />
+            <span>{t.navMore}</span>
+            {electionState.openElection && (
+              <span className="absolute right-3 top-1 h-2 w-2 rounded-full bg-emerald-500" />
+            )}
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
