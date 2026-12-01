@@ -357,6 +357,11 @@ export const TRANSLATIONS = {
     arniCopy: "Copy",
     arniMsgsWord: "msgs",
     arniUntitledChat: "New Topic Chat",
+    arniAttachPhoto: "Add photo (or Ctrl+V paste)",
+    arniDropPhotoHint: "Drop photo here to attach to Arni",
+    arniPhotoAttachedHint: "Photo ready — add a question or press Send!",
+    arniPhotoLimitError: "You can attach up to 3 photos per message.",
+    arniPhotoReadError: "Could not read that image. Please try another photo.",
     arniSuggestions: [
       "What homework do we have right now?",
       "Who is on duty today & who is #1 in standings?",
@@ -734,6 +739,11 @@ export const TRANSLATIONS = {
     arniCopy: "Копировать",
     arniMsgsWord: "сообщ.",
     arniUntitledChat: "Новый чат",
+    arniAttachPhoto: "Добавить фото (или Ctrl+V)",
+    arniDropPhotoHint: "Отпустите фото, чтобы прикрепить к Arni",
+    arniPhotoAttachedHint: "Фото готово — напиши вопрос или нажми Отправить!",
+    arniPhotoLimitError: "Можно прикрепить до 3 фото к одному сообщению.",
+    arniPhotoReadError: "Не удалось прочитать изображение. Попробуй другое фото.",
     arniSuggestions: [
       "Какие у нас сейчас домашние задания?",
       "Кто сегодня дежурный и кто на 1-м месте в рейтинге?",

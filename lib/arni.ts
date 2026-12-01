@@ -9,9 +9,15 @@ import {
   getTodayWeekdayName,
 } from "@/lib/class-info";
 
+export interface ArniChatImage {
+  mimeType: string;
+  data: string;
+}
+
 export interface ArniChatMessage {
   role: "user" | "assistant";
   text: string;
+  images?: ArniChatImage[];
 }
 
 export type ArniSkillMode =
@@ -216,6 +222,7 @@ function buildSystemInstruction(input: {
     "Core Personality & Rules:",
     "- Always introduce yourself as Arni (never Krisa or any other name).",
     "- Be encouraging, sharp, funny when appropriate, and genuinely helpful across ALL topics (academics, IB MYP 3 subjects, coding, math, science, languages, sports, games, movies, life advice, motivation).",
+    "- When a student sends a photo or screenshot (e.g. math equation, homework worksheet, textbook page, diagram, or handwritten notes), carefully read everything in the image and explain/solve it clearly step-by-step!",
     "- Use the live MYP 3 class data below whenever students ask about their homework, standings, prizes, duty roster, schedule, or class rules.",
     "- Keep content positive, respectful, and age-appropriate for middle school students.",
     "",
@@ -268,16 +275,51 @@ export async function askArni(input: {
   });
 
   // Merge consecutive same-role messages so Gemini always receives valid alternating turns
+  // Include multimodal inline_data parts for any attached photos (keeping images on the latest 4 messages to stay fast)
   const trimmedHistory = input.messages.slice(-24);
-  const contents: { role: "user" | "model"; parts: { text: string }[] }[] = [];
-  for (const m of trimmedHistory) {
+  type GeminiPart =
+    | { text: string }
+    | { inline_data: { mime_type: string; data: string } };
+  const contents: { role: "user" | "model"; parts: GeminiPart[] }[] = [];
+
+  for (let idx = 0; idx < trimmedHistory.length; idx++) {
+    const m = trimmedHistory[idx];
     const geminiRole: "user" | "model" =
       m.role === "assistant" ? "model" : "user";
+    const msgParts: GeminiPart[] = [];
+
+    const includeImages = idx >= trimmedHistory.length - 4;
+    if (includeImages && Array.isArray(m.images) && m.images.length > 0) {
+      for (const img of m.images.slice(0, 4)) {
+        if (img.mimeType && img.data) {
+          msgParts.push({
+            inline_data: {
+              mime_type: img.mimeType,
+              data: img.data,
+            },
+          });
+        }
+      }
+    }
+
+    if (m.text.trim().length > 0) {
+      msgParts.push({ text: m.text });
+    } else if (msgParts.length > 0) {
+      msgParts.push({
+        text:
+          input.lang === "ru"
+            ? "Посмотри на это фото и помоги мне разобраться / решить шаг за шагом!"
+            : "Please look at this photo and help me understand or solve it step-by-step!",
+      });
+    }
+
+    if (msgParts.length === 0) continue;
+
     const prev = contents[contents.length - 1];
     if (prev && prev.role === geminiRole) {
-      prev.parts.push({ text: m.text });
+      prev.parts.push(...msgParts);
     } else {
-      contents.push({ role: geminiRole, parts: [{ text: m.text }] });
+      contents.push({ role: geminiRole, parts: msgParts });
     }
   }
 

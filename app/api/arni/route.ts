@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { fetchAllHomework } from "@/lib/homework";
 import { fetchHubDataset } from "@/lib/supabase";
-import { askArni, ArniChatMessage, ArniSkillMode } from "@/lib/arni";
+import {
+  askArni,
+  ArniChatImage,
+  ArniChatMessage,
+  ArniSkillMode,
+} from "@/lib/arni";
 
 const VALID_MODES: ArniSkillMode[] = [
   "general",
@@ -36,9 +41,43 @@ export async function POST(req: NextRequest) {
           obj.role === "assistant" ? "assistant" : "user";
         const text =
           typeof obj.text === "string" ? obj.text.trim().slice(0, 4000) : "";
-        return { role, text };
+
+        const images: ArniChatImage[] = [];
+        if (Array.isArray(obj.images)) {
+          for (const rawImg of obj.images.slice(0, 4)) {
+            if (typeof rawImg === "string" && rawImg.startsWith("data:image/")) {
+              const commaIdx = rawImg.indexOf(",");
+              if (commaIdx > 0) {
+                const header = rawImg.slice(5, commaIdx); // e.g. image/jpeg;base64
+                const mimeType = header.split(";")[0] || "image/jpeg";
+                const data = rawImg.slice(commaIdx + 1);
+                if (data.length > 0 && data.length <= 5_500_000) {
+                  images.push({ mimeType, data });
+                }
+              }
+            } else if (rawImg && typeof rawImg === "object") {
+              const imgObj = rawImg as Record<string, unknown>;
+              const mimeType =
+                typeof imgObj.mimeType === "string" &&
+                imgObj.mimeType.startsWith("image/")
+                  ? imgObj.mimeType
+                  : "image/jpeg";
+              const data =
+                typeof imgObj.data === "string" ? imgObj.data.trim() : "";
+              if (data.length > 0 && data.length <= 5_500_000) {
+                images.push({ mimeType, data });
+              }
+            }
+          }
+        }
+
+        return {
+          role,
+          text,
+          images: images.length > 0 ? images : undefined,
+        };
       })
-      .filter((m) => m.text.length > 0);
+      .filter((m) => m.text.length > 0 || (m.images && m.images.length > 0));
 
     if (sanitized.length === 0) {
       return NextResponse.json(

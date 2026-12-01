@@ -13,6 +13,7 @@ import {
   Edit3,
   FileEdit,
   HelpCircle,
+  ImagePlus,
   Loader2,
   LogIn,
   Menu,
@@ -28,6 +29,10 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/types";
 import { ArniSkillMode } from "@/lib/arni";
+import {
+  compressImageFileToDataUrl,
+  extractImagesFromClipboard,
+} from "@/lib/image-compress";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -36,6 +41,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  images?: string[];
   createdAt: string;
 }
 
@@ -274,6 +280,10 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState("");
   const [input, setInput] = useState("");
+  const [attachedImages, setAttachedImages] = useState<string[]>([]);
+  const [processingImage, setProcessingImage] = useState(false);
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
@@ -289,6 +299,7 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
   const [renameValue, setRenameValue] = useState("");
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Hydrate threads from localStorage (migrating any legacy single-chat messages)
   useEffect(() => {
@@ -337,13 +348,26 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
     setHydrated(true);
   }, [storageKey]);
 
-  // Persist threads on change
+  // Persist threads on change (gracefully strips older base64 photos if localStorage quota fills)
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(threads));
     } catch {
-      // Ignore storage errors
+      try {
+        const textOnlyThreads = threads.map((th) => ({
+          ...th,
+          messages: th.messages.map((m) => ({
+            id: m.id,
+            role: m.role,
+            text: m.text,
+            createdAt: m.createdAt,
+          })),
+        }));
+        window.localStorage.setItem(storageKey, JSON.stringify(textOnlyThreads));
+      } catch {
+        // Ignore storage errors
+      }
     }
   }, [threads, hydrated, storageKey]);
 
@@ -543,6 +567,42 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
     }
   };
 
+  const handleAddImageFiles = async (files: FileList | File[]) => {
+    const fileArr = Array.from(files).filter((f) =>
+      f.type.startsWith("image/")
+    );
+    if (fileArr.length === 0) return;
+
+    const remainingSlots = Math.max(0, 3 - attachedImages.length);
+    if (remainingSlots === 0) {
+      setErrorMsg(t.arniPhotoLimitError);
+      return;
+    }
+
+    setErrorMsg(null);
+    setProcessingImage(true);
+    try {
+      const compressed: string[] = [];
+      for (const file of fileArr.slice(0, remainingSlots)) {
+        const dataUrl = await compressImageFileToDataUrl(file);
+        compressed.push(dataUrl);
+      }
+      setAttachedImages((prev) => [...prev, ...compressed].slice(0, 3));
+    } catch {
+      setErrorMsg(t.arniPhotoReadError);
+    } finally {
+      setProcessingImage(false);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const pastedImages = extractImagesFromClipboard(e);
+    if (pastedImages.length > 0) {
+      e.preventDefault();
+      void handleAddImageFiles(pastedImages);
+    }
+  };
+
   const sendMessage = async (
     textToSend: string,
     starter?: {
@@ -552,7 +612,10 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
     }
   ) => {
     const trimmed = textToSend.trim();
-    if (!trimmed || loading || !activeThread) return;
+    const imagesToSend = starter ? [] : [...attachedImages];
+    if ((!trimmed && imagesToSend.length === 0) || loading || !activeThread) {
+      return;
+    }
 
     setErrorMsg(null);
     const nowIso = new Date().toISOString();
@@ -560,16 +623,23 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
       id: `u-${Date.now()}`,
       role: "user",
       text: trimmed,
+      images: imagesToSend.length > 0 ? imagesToSend : undefined,
       createdAt: nowIso,
     };
 
     const targetId = activeThread.id;
     const effectiveCategory = starter?.category ?? activeThread.category;
     const effectiveMode = starter?.mode ?? activeThread.mode;
+    const fallbackAutoTitle =
+      trimmed.length > 0
+        ? autoTitleFromMessage(trimmed)
+        : lang === "ru"
+        ? "Вопрос по фото"
+        : "Photo Question";
     const effectiveTitle = starter?.title
       ? starter.title
       : activeThread.isAutoTitled && activeThread.messages.length === 0
-      ? autoTitleFromMessage(trimmed)
+      ? fallbackAutoTitle
       : activeThread.title;
 
     const updatedHistory = [...activeThread.messages, userMsg];
@@ -590,6 +660,7 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
       )
     );
     setInput("");
+    setAttachedImages([]);
     setLoading(true);
 
     try {
@@ -602,7 +673,11 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
           mode: effectiveMode,
           topicTitle: effectiveTitle,
           topicCategory: catMeta.labelEn,
-          messages: updatedHistory.map((m) => ({ role: m.role, text: m.text })),
+          messages: updatedHistory.map((m) => ({
+            role: m.role,
+            text: m.text,
+            images: m.images,
+          })),
         }),
       });
 
@@ -861,8 +936,33 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
         </div>
       )}
 
-      {/* Main Chat Panel */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Main Chat Panel (supports Drag & Drop photos from laptop folders) */}
+      <div
+        className="relative flex min-w-0 flex-1 flex-col"
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isDraggingOver) setIsDraggingOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+          setIsDraggingOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDraggingOver(false);
+          if (e.dataTransfer?.files?.length) {
+            void handleAddImageFiles(e.dataTransfer.files);
+          }
+        }}
+      >
+        {isDraggingOver && (
+          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-indigo-500 bg-indigo-50/90 backdrop-blur-xs dark:bg-indigo-950/85">
+            <ImagePlus className="h-12 w-12 text-indigo-600 dark:text-indigo-400" />
+            <p className="mt-2 text-sm font-black text-indigo-900 dark:text-indigo-200">
+              {t.arniDropPhotoHint}
+            </p>
+          </div>
+        )}
         {/* Top Bar */}
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/90 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-navy-900/90">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -1055,9 +1155,25 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
                           </button>
                         </div>
                       )}
-                      <div className="break-words">
-                        {renderFormattedText(m.text)}
-                      </div>
+                      {m.images && m.images.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-2">
+                          {m.images.map((imgUrl, iIdx) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              key={iIdx}
+                              src={imgUrl}
+                              alt="Uploaded attachment"
+                              onClick={() => setZoomPhotoUrl(imgUrl)}
+                              className="max-h-52 max-w-[220px] cursor-zoom-in rounded-2xl border border-white/20 object-cover shadow-sm transition hover:opacity-95"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {m.text && (
+                        <div className="break-words">
+                          {renderFormattedText(m.text)}
+                        </div>
+                      )}
                     </div>
 
                     {isUser && (
@@ -1096,43 +1212,134 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
           </div>
         </div>
 
-        {/* Elevated Bottom Composer */}
+        {/* Elevated Bottom Composer with Photo Upload + Ctrl+V Paste */}
         <div className="shrink-0 border-t border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-navy-900/90">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendMessage(input);
-            }}
-            className="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-slate-200 bg-slate-50 p-2 shadow-inner transition focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-slate-700 dark:bg-navy-950 dark:focus-within:bg-navy-950"
-          >
-            <textarea
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void sendMessage(input);
+          <div className="mx-auto max-w-3xl">
+            {/* Hidden file picker (works with Phone Camera/Gallery & Laptop Folders) */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  void handleAddImageFiles(e.target.files);
                 }
+                e.target.value = "";
               }}
-              placeholder={t.arniPlaceholder}
-              className="max-h-36 flex-1 resize-none bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
             />
-            <button
-              type="submit"
-              disabled={loading || input.trim().length === 0}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-md transition hover:opacity-95 disabled:opacity-40"
-              aria-label="Send message"
+
+            {/* Attached Photo Previews */}
+            {attachedImages.length > 0 && (
+              <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                {attachedImages.map((imgUrl, idx) => (
+                  <div key={idx} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imgUrl}
+                      alt="Preview"
+                      className="h-16 w-16 rounded-2xl border border-indigo-300 object-cover shadow-sm dark:border-indigo-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAttachedImages((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      aria-label="Remove photo"
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-white shadow hover:bg-rose-500"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                  {t.arniPhotoAttachedHint}
+                </span>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendMessage(input);
+              }}
+              className="flex items-end gap-2 rounded-3xl border border-slate-200 bg-slate-50 p-2 shadow-inner transition focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-slate-700 dark:bg-navy-950 dark:focus-within:bg-navy-950"
             >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </button>
-          </form>
+              <button
+                type="button"
+                disabled={processingImage || loading}
+                onClick={() => fileInputRef.current?.click()}
+                title={t.arniAttachPhoto}
+                aria-label={t.arniAttachPhoto}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 shadow-xs transition hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-40 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:text-indigo-400"
+              >
+                {processingImage ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                ) : (
+                  <ImagePlus className="h-4 w-4" />
+                )}
+              </button>
+
+              <textarea
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onPaste={handlePaste}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void sendMessage(input);
+                  }
+                }}
+                placeholder={t.arniPlaceholder}
+                className="max-h-36 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
+              />
+              <button
+                type="submit"
+                disabled={
+                  loading ||
+                  processingImage ||
+                  (input.trim().length === 0 && attachedImages.length === 0)
+                }
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white shadow-md transition hover:opacity-95 disabled:opacity-40"
+                aria-label="Send message"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </button>
+            </form>
+          </div>
         </div>
       </div>
+
+      {/* Fullscreen Photo Lightbox */}
+      {zoomPhotoUrl && (
+        <div
+          onClick={() => setZoomPhotoUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            onClick={() => setZoomPhotoUrl(null)}
+            className="fixed right-5 top-5 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={zoomPhotoUrl}
+            alt="Zoomed photo"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[94vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
 
       {/* Create New Topic Chat Modal */}
       {showNewModal && (
