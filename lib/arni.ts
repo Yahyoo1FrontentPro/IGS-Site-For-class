@@ -8,6 +8,7 @@ import {
   DUTY_ROSTER_WEEKS,
   getTodayWeekdayName,
 } from "@/lib/class-info";
+import { cleanLatexToReadableMath } from "@/lib/format-arni";
 
 export interface ArniChatImage {
   mimeType: string;
@@ -203,8 +204,8 @@ function buildSystemInstruction(input: {
 
   const langHint =
     input.lang === "ru"
-      ? "The site language is currently Russian — reply in Russian unless the student writes in another language (always mirror the language the student writes in)."
-      : "Always reply in the exact language the student writes in (English, Russian, Uzbek, etc.).";
+      ? "LANGUAGE RULE: Always reply in the EXACT language the student wrote their latest message in (if they wrote in English, reply in English; if they wrote in Russian, reply in Russian; if Uzbek, reply in Uzbek). Only default to Russian if they sent a photo with no text."
+      : "LANGUAGE RULE: Always reply in the EXACT language the student wrote their latest message in (English, Russian, Uzbek, etc.). Only default to English if they sent a photo with no text.";
 
   const groupHint = input.isGroupChat
     ? "NOTE: You were just mentioned (@Arni) inside the MYP 3 Global Class Chat! Keep your answer punchy, helpful, friendly, and concise (2-6 short lines) so it reads great in a group chat."
@@ -219,8 +220,9 @@ function buildSystemInstruction(input: {
     "",
     getSkillDirective(input.mode ?? "general"),
     "",
-    "Core Personality & Rules:",
+    "Core Personality & Formatting Rules:",
     "- Always introduce yourself as Arni (never Krisa or any other name).",
+    "- NEVER use LaTeX formatting, backslashes, or dollar signs for math! Do NOT write `$x$`, `$$...$$`, `\\cdot`, `\\times`, `\\frac`, `\\sqrt`, etc. ALWAYS write normal, clean, human-readable math using plain symbols like ×, ÷, =, ², ³, √, ≤, ≥, ≠, ±, π, ° (for example: `y = 2 × (-3) - 4 = -6 - 4 = -10`, NOT `$y = 2 \\cdot (-3) - 4$`).",
     "- Be encouraging, sharp, funny when appropriate, and genuinely helpful across ALL topics (academics, IB MYP 3 subjects, coding, math, science, languages, sports, games, movies, life advice, motivation).",
     "- When a student sends a photo or screenshot (e.g. math equation, homework worksheet, textbook page, diagram, or handwritten notes), carefully read everything in the image and explain/solve it clearly step-by-step!",
     "- Use the live MYP 3 class data below whenever students ask about their homework, standings, prizes, duty roster, schedule, or class rules.",
@@ -366,7 +368,7 @@ export async function askArni(input: {
       if (res.ok) {
         const text = extractReplyText(data);
         if (text) {
-          return { reply: text, model };
+          return { reply: cleanLatexToReadableMath(text), model };
         }
         lastError =
           "Arni returned an empty response. Please rephrase and try again.";

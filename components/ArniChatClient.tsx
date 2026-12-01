@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/types";
 import { ArniSkillMode } from "@/lib/arni";
+import { cleanLatexToReadableMath } from "@/lib/format-arni";
 import {
   compressImageFileToDataUrl,
   extractImagesFromClipboard,
@@ -176,7 +177,7 @@ function autoTitleFromMessage(text: string): string {
 }
 
 function renderInline(line: string) {
-  const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
   return tokens.map((tok, idx) => {
     if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
       return (
@@ -195,12 +196,41 @@ function renderInline(line: string) {
         </code>
       );
     }
+    if (tok.startsWith("*") && tok.endsWith("*") && tok.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {tok.slice(1, -1)}
+        </em>
+      );
+    }
     return <React.Fragment key={idx}>{tok}</React.Fragment>;
   });
 }
 
-function renderFormattedText(text: string) {
-  const blocks = text.split(/(```[\s\S]*?```)/g);
+function isTableSeparatorLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes("|")) return false;
+  const cells = trimmed
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+  return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function parseTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+function renderFormattedText(rawText: string) {
+  const cleanedText = cleanLatexToReadableMath(rawText);
+  const blocks = cleanedText.split(/(```[\s\S]*?```)/g);
+
   return blocks.map((block, bIdx) => {
     if (block.startsWith("```") && block.endsWith("```")) {
       const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, "");
@@ -215,55 +245,135 @@ function renderFormattedText(text: string) {
     }
 
     const lines = block.split("\n");
-    return (
-      <React.Fragment key={bIdx}>
-        {lines.map((line, lIdx) => {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("### ")) {
-            return (
-              <p
-                key={lIdx}
-                className="mt-3 mb-1 text-sm font-black text-indigo-700 dark:text-indigo-300"
-              >
-                {renderInline(trimmed.slice(4))}
-              </p>
-            );
-          }
-          if (trimmed.startsWith("## ")) {
-            return (
-              <p key={lIdx} className="mt-3 mb-1 text-base font-black">
-                {renderInline(trimmed.slice(3))}
-              </p>
-            );
-          }
-          if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-            return (
-              <div key={lIdx} className="my-0.5 flex items-start gap-2 pl-1">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500 dark:bg-indigo-400" />
-                <span>{renderInline(trimmed.slice(2))}</span>
-              </div>
-            );
-          }
-          const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
-          if (numMatch) {
-            return (
-              <div key={lIdx} className="my-1 flex items-start gap-2 pl-1">
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-[11px] font-black text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                  {numMatch[1]}
-                </span>
-                <span>{renderInline(numMatch[2])}</span>
-              </div>
-            );
-          }
-          return (
-            <React.Fragment key={lIdx}>
-              {renderInline(line)}
-              {lIdx < lines.length - 1 && <br />}
-            </React.Fragment>
-          );
-        })}
-      </React.Fragment>
-    );
+    const elements: React.ReactNode[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      // Detect Markdown Table (header row + separator row)
+      if (
+        trimmed.includes("|") &&
+        i + 1 < lines.length &&
+        isTableSeparatorLine(lines[i + 1])
+      ) {
+        const headers = parseTableRow(line);
+        const bodyRows: string[][] = [];
+        i += 2; // skip header & separator
+        while (i < lines.length && lines[i].trim().includes("|")) {
+          bodyRows.push(parseTableRow(lines[i]));
+          i++;
+        }
+        i--; // compensate for loop increment
+
+        elements.push(
+          <div
+            key={`tbl-${bIdx}-${i}`}
+            className="my-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"
+          >
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="bg-slate-100 font-extrabold text-slate-800 dark:bg-navy-800 dark:text-slate-100">
+                  {headers.map((h, hIdx) => (
+                    <th
+                      key={hIdx}
+                      className="border-b border-r border-slate-200 px-3 py-2 last:border-r-0 dark:border-slate-700"
+                    >
+                      {renderInline(h)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {bodyRows.map((row, rIdx) => (
+                  <tr
+                    key={rIdx}
+                    className="odd:bg-white even:bg-slate-50/70 dark:odd:bg-navy-900 dark:even:bg-navy-950/60"
+                  >
+                    {row.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className="border-b border-r border-slate-200 px-3 py-2 font-medium last:border-r-0 dark:border-slate-700"
+                      >
+                        {renderInline(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
+
+      // Horizontal Rule (--- or ***)
+      if (/^[-*_]{3,}$/.test(trimmed)) {
+        elements.push(
+          <hr
+            key={`hr-${bIdx}-${i}`}
+            className="my-3 border-slate-200 dark:border-slate-800"
+          />
+        );
+        continue;
+      }
+
+      // Headings (#, ##, ###, ####)
+      const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const cls =
+          level <= 2
+            ? "mt-3 mb-1 text-base font-black text-slate-900 dark:text-white"
+            : "mt-3 mb-1 text-sm font-black text-indigo-700 dark:text-indigo-300";
+        elements.push(
+          <p key={`h-${bIdx}-${i}`} className={cls}>
+            {renderInline(headingMatch[2])}
+          </p>
+        );
+        continue;
+      }
+
+      // Bullet list item
+      if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+        elements.push(
+          <div key={`ul-${bIdx}-${i}`} className="my-0.5 flex items-start gap-2 pl-1">
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500 dark:bg-indigo-400" />
+            <span>{renderInline(trimmed.slice(2))}</span>
+          </div>
+        );
+        continue;
+      }
+
+      // Numbered list item
+      const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+      if (numMatch) {
+        elements.push(
+          <div key={`ol-${bIdx}-${i}`} className="my-1 flex items-start gap-2 pl-1">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-[11px] font-black text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+              {numMatch[1]}
+            </span>
+            <span>{renderInline(numMatch[2])}</span>
+          </div>
+        );
+        continue;
+      }
+
+      // Empty line spacer
+      if (trimmed.length === 0) {
+        elements.push(<div key={`sp-${bIdx}-${i}`} className="h-2" />);
+        continue;
+      }
+
+      // Regular paragraph line
+      elements.push(
+        <p key={`p-${bIdx}-${i}`} className="my-0.5">
+          {renderInline(line)}
+        </p>
+      );
+    }
+
+    return <React.Fragment key={bIdx}>{elements}</React.Fragment>;
   });
 }
 
@@ -559,7 +669,7 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
 
   const handleCopy = async (msg: ChatMessage) => {
     try {
-      await navigator.clipboard.writeText(msg.text);
+      await navigator.clipboard.writeText(cleanLatexToReadableMath(msg.text));
       setCopiedMsgId(msg.id);
       setTimeout(() => setCopiedMsgId(null), 1800);
     } catch {

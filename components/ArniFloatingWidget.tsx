@@ -16,6 +16,7 @@ import {
   compressImageFileToDataUrl,
   extractImagesFromClipboard,
 } from "@/lib/image-compress";
+import { cleanLatexToReadableMath } from "@/lib/format-arni";
 import { useLanguage } from "@/components/LanguageProvider";
 
 interface MiniMsg {
@@ -260,7 +261,9 @@ export function ArniFloatingWidget() {
                         ))}
                       </div>
                     )}
-                    {m.text}
+                    {m.role === "assistant"
+                      ? cleanLatexToReadableMath(m.text)
+                      : m.text}
                   </div>
                 </div>
               ))
