@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isAdminAuthenticated } from "@/lib/auth";
-import { fetchAllRollCalls, saveRollCallForDate } from "@/lib/roll-call";
+import {
+  deleteRollCallByDate,
+  fetchAllRollCalls,
+  saveRollCallForDate,
+} from "@/lib/roll-call";
 import { RollCallStatus } from "@/types";
 
 export async function GET() {
@@ -71,4 +75,29 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!isAdminAuthenticated()) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const rollDate = searchParams.get("date")?.trim() ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rollDate)) {
+    return NextResponse.json(
+      { error: "Please provide a valid date (YYYY-MM-DD)." },
+      { status: 400 }
+    );
+  }
+
+  const ok = await deleteRollCallByDate(rollDate);
+  if (!ok) {
+    return NextResponse.json(
+      { error: "No roll-call found for that date." },
+      { status: 404 }
+    );
+  }
+
+  return NextResponse.json({ deleted: true });
 }

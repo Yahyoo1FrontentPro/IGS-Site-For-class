@@ -134,6 +134,31 @@ export async function saveRollCallForDate(input: {
   return saved;
 }
 
+export async function deleteRollCallByDate(rollDate: string): Promise<boolean> {
+  if (isSupabaseAdminConfigured()) {
+    try {
+      const supabase = getSupabaseAdminClient();
+      const { error } = await supabase
+        .from("roll_calls")
+        .delete()
+        .eq("roll_date", rollDate);
+
+      if (!error) return true;
+      console.error("[roll-call] delete by date error:", error.message);
+    } catch (err) {
+      console.error("[roll-call] delete by date exception:", err);
+    }
+  }
+
+  const store = readLocalStore();
+  const before = store.rollCalls.length;
+  store.rollCalls = store.rollCalls.filter(
+    (r) => r.roll_date.slice(0, 10) !== rollDate
+  );
+  writeLocalStore(store);
+  return store.rollCalls.length < before;
+}
+
 export async function fetchAllLessonIncidents(): Promise<LessonIncident[]> {
   if (isSupabaseAdminConfigured()) {
     try {
