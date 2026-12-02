@@ -43,31 +43,66 @@ export function ClassChatClient({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef<number>(initialMessages.length);
+  const abortRef = useRef<AbortController | null>(null);
 
   const fetchLatest = useCallback(async (manual = false) => {
+    if (!manual && typeof navigator !== "undefined" && !navigator.onLine) {
+      return;
+    }
     if (manual) setSyncing(true);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const res = await fetch("/api/chat", { cache: "no-store" });
+      const res = await fetch("/api/chat", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       if (!res.ok) return;
       const data = (await res.json()) as { messages?: ClassChatMessage[] };
       if (Array.isArray(data.messages)) {
-        setMessages(data.messages);
+        const incoming = data.messages;
+        setMessages((prev) => {
+          if (
+            prev.length === incoming.length &&
+            prev[0]?.id === incoming[0]?.id &&
+            prev[prev.length - 1]?.id === incoming[incoming.length - 1]?.id &&
+            prev[prev.length - 1]?.created_at ===
+              incoming[incoming.length - 1]?.created_at
+          ) {
+            return prev;
+          }
+          return incoming;
+        });
       }
     } catch {
-      // Ignore transient polling failures
+      // Ignore transient polling failures or aborted requests
     } finally {
       if (manual) setSyncing(false);
     }
   }, []);
 
-  // Poll every 4 seconds when tab is visible so classmates see messages live
+  // Poll every 4 seconds when tab is visible, and refresh immediately when returning to tab
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         void fetchLatest(false);
       }
     }, 4000);
-    return () => clearInterval(interval);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void fetchLatest(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+      abortRef.current?.abort();
+    };
   }, [fetchLatest]);
 
   useEffect(() => {
@@ -386,11 +421,12 @@ export function ClassChatClient({
                       )}
 
                       <span
+                        suppressHydrationWarning
                         className={`ml-1 text-[10px] ${
                           isMine ? "text-blue-200/80" : "text-slate-400"
                         }`}
                       >
-                        {formatTimestampRelative(msg.created_at)}
+                        {formatTimestampRelative(msg.created_at, lang)}
                       </span>
 
                       {canDelete && (

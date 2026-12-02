@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Calendar, GraduationCap, Printer } from "lucide-react";
 import { HubDataset } from "@/types";
@@ -77,15 +77,16 @@ export function WeeklyReportClient({
     [selectedWeekId, dataset.weeks, dataset.students, dataset.pointLogs]
   );
 
-  const generatedDate = useMemo(
-    () =>
+  const [generatedDate, setGeneratedDate] = useState<string>("");
+  useEffect(() => {
+    setGeneratedDate(
       new Date().toLocaleDateString("en-US", {
         year: "numeric",
         month: "long",
         day: "numeric",
-      }),
-    []
-  );
+      })
+    );
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-100 py-8 px-4 dark:bg-navy-950 print:bg-white print:p-0">

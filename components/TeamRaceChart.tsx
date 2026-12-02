@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { StudentScoreRow } from "@/types";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface SoloRaceChartProps {
   leaderboard: StudentScoreRow[];
@@ -22,9 +23,11 @@ interface SoloRaceChartProps {
 }
 
 interface ChartDatum {
+  studentId: string;
   name: string;
   studentName: string;
   value: number;
+  actualPoints: number;
   rank: number;
   activeCount: number;
   starCount: number;
@@ -48,25 +51,29 @@ export function SoloRaceChart({
   height = 290,
   tvMode = false,
 }: SoloRaceChartProps) {
+  const { lang } = useLanguage();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const ptsLabel = lang === "ru" ? "б." : "pts";
   const topRows = leaderboard.slice(0, maxBars);
 
   const data: ChartDatum[] = topRows.map((row) => ({
+    studentId: row.student.id,
     name: `#${row.rank} ${row.student.name}`,
     studentName: row.student.name,
     value: Math.max(0, row.totalPoints),
+    actualPoints: row.totalPoints,
     rank: row.rank,
     activeCount: row.activeCount,
     starCount: row.starCount,
     aceCount: row.aceCount,
     dutyCount: row.dutyCount,
     color: getRankColor(row.rank, row.totalPoints > 0),
-    displayLabel: `${row.totalPoints} pts`,
+    displayLabel: `${row.totalPoints} ${ptsLabel}`,
   }));
 
   if (!mounted) {
@@ -134,9 +141,9 @@ export function SoloRaceChart({
                     {item.name}
                   </p>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                    Total Score:{" "}
+                    {lang === "ru" ? "Всего баллов:" : "Total Score:"}{" "}
                     <strong className="text-slate-900 dark:text-white">
-                      {item.value} pts
+                      {item.actualPoints} {ptsLabel}
                     </strong>
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -154,7 +161,7 @@ export function SoloRaceChart({
             animationDuration={700}
           >
             {data.map((entry) => (
-              <Cell key={entry.name} fill={entry.color} />
+              <Cell key={entry.studentId} fill={entry.color} />
             ))}
             <LabelList
               dataKey="displayLabel"

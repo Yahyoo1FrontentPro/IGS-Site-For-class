@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -46,7 +47,6 @@ import {
   formatShortDate,
   formatTimestampRelative,
 } from "@/lib/calculations";
-import { SoloRaceChart } from "@/components/TeamRaceChart";
 import { WEEKLY_PRIZES, getPrizeForPlace } from "@/lib/prizes";
 import { ScheduleViewer } from "@/components/ScheduleViewer";
 import { LeaderElectionCard } from "@/components/LeaderElectionCard";
@@ -54,6 +54,16 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useHideOnMobileScroll } from "@/lib/useHideOnMobileScroll";
+
+const SoloRaceChart = dynamic(
+  () => import("@/components/TeamRaceChart").then((m) => m.SoloRaceChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[340px] w-full animate-pulse rounded-2xl bg-slate-100/80 dark:bg-navy-800/50" />
+    ),
+  }
+);
 
 interface PublicDashboardClientProps {
   dataset: HubDataset;
@@ -68,7 +78,7 @@ export function PublicDashboardClient({
 }: PublicDashboardClientProps) {
   const router = useRouter();
   const [isRefreshing, startTransition] = useTransition();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const hideHeaderOnMobile = useHideOnMobileScroll();
 
   const activeWeek = useMemo(
@@ -98,23 +108,26 @@ export function PublicDashboardClient({
   );
 
   const filteredLeaderboard = useMemo(() => {
-    const base = calculateStudentLeaderboard(
-      dataset.students,
-      weekPointLogs,
-      selectedSubjectFilter
+    const base =
+      selectedSubjectFilter === "all"
+        ? overallLeaderboard
+        : calculateStudentLeaderboard(
+            dataset.students,
+            weekPointLogs,
+            selectedSubjectFilter
+          );
+    const trimmedQuery = searchQuery.trim().toLowerCase();
+    if (!trimmedQuery) return base;
+    return base.filter((row) =>
+      row.student.name.toLowerCase().includes(trimmedQuery)
     );
-    return base.filter((row) => {
-      if (
-        searchQuery.trim().length > 0 &&
-        !row.student.name
-          .toLowerCase()
-          .includes(searchQuery.trim().toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [dataset.students, weekPointLogs, selectedSubjectFilter, searchQuery]);
+  }, [
+    overallLeaderboard,
+    dataset.students,
+    weekPointLogs,
+    selectedSubjectFilter,
+    searchQuery,
+  ]);
 
   const mvp = useMemo(
     () => calculateOverallMVP(overallLeaderboard),
@@ -985,8 +998,13 @@ export function PublicDashboardClient({
                       </div>
 
                       <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-                        <span>Date: {formatShortDate(item.date)}</span>
-                        <span>{formatTimestampRelative(item.createdAt)}</span>
+                        <span>
+                          {lang === "ru" ? "Дата:" : "Date:"}{" "}
+                          {formatShortDate(item.date, lang)}
+                        </span>
+                        <span suppressHydrationWarning>
+                          {formatTimestampRelative(item.createdAt, lang)}
+                        </span>
                       </div>
                     </div>
                   );
@@ -1011,7 +1029,7 @@ export function PublicDashboardClient({
         <div className="fixed inset-0 z-50 flex justify-end md:hidden">
           <div
             onClick={() => setMobileMenuOpen(false)}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
           />
           <div className="relative z-10 flex h-full w-80 max-w-[88vw] flex-col overflow-y-auto bg-white shadow-2xl dark:bg-navy-900">
             {/* Drawer Header */}

@@ -248,6 +248,26 @@ export async function DELETE(req: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      // Ensure another remaining schedule is promoted to active if none are active now
+      const { data: activeRows } = await supabase
+        .from("schedules")
+        .select("id")
+        .eq("is_active", true)
+        .limit(1);
+      if (!activeRows || activeRows.length === 0) {
+        const { data: latest } = await supabase
+          .from("schedules")
+          .select("id")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (latest?.id) {
+          await supabase
+            .from("schedules")
+            .update({ is_active: true })
+            .eq("id", latest.id);
+        }
+      }
       return NextResponse.json({ deleted: true });
     }
 

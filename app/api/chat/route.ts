@@ -54,7 +54,9 @@ export async function POST(req: NextRequest) {
       try {
         const [homework, dataset] = await Promise.all([
           fetchAllHomework().catch(() => []),
-          fetchHubDataset().catch(() => null),
+          fetchHubDataset({ includeScheduleImages: false, pointLogLimit: 1000 }).catch(
+            () => null
+          ),
         ]);
         const cleanPrompt = text.replace(/@arni\b/gi, "").trim() || text;
         const ai = await askArni({

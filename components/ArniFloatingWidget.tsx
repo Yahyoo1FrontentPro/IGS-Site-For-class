@@ -117,20 +117,25 @@ export function ArniFloatingWidget() {
     setLoading(true);
 
     try {
+      const recentMessages = nextHistory.slice(-20);
       const res = await fetch("/api/arni", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lang,
           mode: "general",
-          messages: nextHistory.map((m) => ({
+          messages: recentMessages.map((m, idx) => ({
             role: m.role,
             text: m.text,
-            images: m.images,
+            // Only transmit images from the 2 most recent messages to keep payloads fast
+            images: idx >= recentMessages.length - 2 ? m.images : undefined,
           })),
         }),
       });
-      const data = (await res.json()) as { reply?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        reply?: string;
+        error?: string;
+      };
       if (!res.ok || !data.reply) {
         setErrorMsg(data.error ?? t.arniErrorGeneric);
         return;

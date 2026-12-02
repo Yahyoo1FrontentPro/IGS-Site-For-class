@@ -775,6 +775,7 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
 
     try {
       const catMeta = getCategoryMeta(effectiveCategory);
+      const recentHistory = updatedHistory.slice(-24);
       const res = await fetch("/api/arni", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -783,15 +784,16 @@ export function ArniChatClient({ sessionUser }: ArniChatClientProps) {
           mode: effectiveMode,
           topicTitle: effectiveTitle,
           topicCategory: catMeta.labelEn,
-          messages: updatedHistory.map((m) => ({
+          messages: recentHistory.map((m, idx) => ({
             role: m.role,
             text: m.text,
-            images: m.images,
+            // Only transmit images from the 2 most recent turns so long photo chats stay fast
+            images: idx >= recentHistory.length - 2 ? m.images : undefined,
           })),
         }),
       });
 
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         reply?: string;
         error?: string;
       };

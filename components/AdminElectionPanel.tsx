@@ -3,16 +3,24 @@
 import React, { useState } from "react";
 import { Crown, Loader2, Lock, RefreshCw, Unlock, Vote } from "lucide-react";
 import { ElectionState } from "@/types";
+import { useLanguage } from "@/components/LanguageProvider";
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, lang: "en" | "ru"): string {
   if (!iso) return "";
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleString(lang === "ru" ? "ru-RU" : "en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
 }
 
 export function AdminElectionPanel({ initialState }: { initialState: ElectionState }) {
+  const { lang } = useLanguage();
+  const isRu = lang === "ru";
   const [state, setState] = useState<ElectionState>(initialState);
   const [title, setTitle] = useState("Weekly Class Leader Vote");
   const [currentLeader, setCurrentLeader] = useState("Yahyo");
@@ -30,14 +38,29 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
       });
       const data = (await res.json()) as { state?: ElectionState; winner?: string; error?: string };
       if (!res.ok || !data.state) {
-        setMessage({ type: "err", text: data.error ?? "Request failed." });
+        setMessage({
+          type: "err",
+          text: data.error ?? (isRu ? "Ошибка запроса." : "Request failed."),
+        });
         return;
       }
       setState(data.state);
-      if (method === "POST") setMessage({ type: "ok", text: "Voting is now OPEN. Write it on the whiteboard!" });
-      if (method === "PATCH") setMessage({ type: "ok", text: `Voting closed. Result: ${data.winner}` });
+      if (method === "POST")
+        setMessage({
+          type: "ok",
+          text: isRu
+            ? "Голосование ОТКРЫТО. Сообщите классу!"
+            : "Voting is now OPEN. Write it on the whiteboard!",
+        });
+      if (method === "PATCH")
+        setMessage({
+          type: "ok",
+          text: isRu
+            ? `Голосование закрыто. Результат: ${data.winner}`
+            : `Voting closed. Result: ${data.winner}`,
+        });
     } catch {
-      setMessage({ type: "err", text: "Network error." });
+      setMessage({ type: "err", text: isRu ? "Ошибка сети." : "Network error." });
     } finally {
       setBusy(false);
     }
@@ -53,9 +76,13 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
           <div className="flex items-center gap-2.5">
             <Vote className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">Class Leader Voting</h2>
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                {isRu ? "Голосование за лидера класса" : "Class Leader Voting"}
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Students can only vote while YOU open the vote. Each account votes once per round.
+                {isRu
+                  ? "Ученики могут голосовать только пока ВЫ открыли раунд. Каждый аккаунт голосует 1 раз."
+                  : "Students can only vote while YOU open the vote. Each account votes once per round."}
               </p>
             </div>
           </div>
@@ -66,7 +93,7 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-navy-800"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-            Refresh results
+            {isRu ? "Обновить результаты" : "Refresh results"}
           </button>
         </div>
 
@@ -88,11 +115,15 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
               <div>
                 <p className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
                   <Unlock className="mr-1 inline h-4 w-4" />
-                  OPEN: {open.title}
+                  {isRu ? "ОТКРЫТО:" : "OPEN:"} {open.title}
                 </p>
-                <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
-                  Current leader: {open.current_leader} • Opened {formatDate(open.created_at)} •{" "}
-                  {state.openTotalVotes} votes
+                <p
+                  suppressHydrationWarning
+                  className="text-xs text-emerald-800/80 dark:text-emerald-300/80"
+                >
+                  {isRu ? "Текущий лидер:" : "Current leader:"} {open.current_leader} •{" "}
+                  {isRu ? "Открыто" : "Opened"} {formatDate(open.created_at, lang)} •{" "}
+                  {state.openTotalVotes} {isRu ? "голосов" : "votes"}
                 </p>
               </div>
               <button
@@ -102,12 +133,16 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
                 className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-rose-500 disabled:opacity-50"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                Close Voting &amp; Show Result
+                {isRu ? "Закрыть и показать итог" : "Close Voting & Show Result"}
               </button>
             </div>
 
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Live results (only you see these)</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                {isRu
+                  ? "Результаты в реальном времени (видны только вам)"
+                  : "Live results (only you see these)"}
+              </h3>
               {state.openResults && state.openResults.length > 0 ? (
                 <div className="mt-3 space-y-2">
                   {state.openResults.map((r) => {
@@ -128,7 +163,9 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
                   })}
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-slate-400">No votes yet.</p>
+                <p className="mt-2 text-xs text-slate-400">
+                  {isRu ? "Голосов пока нет." : "No votes yet."}
+                </p>
               )}
             </div>
           </div>
@@ -144,7 +181,7 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Vote title"
+              placeholder={isRu ? "Название голосования" : "Vote title"}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium dark:border-slate-700 dark:bg-navy-950 dark:text-white"
             />
             <input
@@ -152,7 +189,7 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
               required
               value={currentLeader}
               onChange={(e) => setCurrentLeader(e.target.value)}
-              placeholder="Current leader name"
+              placeholder={isRu ? "Имя текущего лидера" : "Current leader name"}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium dark:border-slate-700 dark:bg-navy-950 dark:text-white"
             />
             <button
@@ -161,16 +198,20 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500 disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlock className="h-4 w-4" />}
-              Open Voting Now
+              {isRu ? "Открыть голосование" : "Open Voting Now"}
             </button>
           </form>
         )}
       </section>
 
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-navy-900">
-        <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Past Votes</h3>
+        <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+          {isRu ? "Прошедшие голосования" : "Past Votes"}
+        </h3>
         {state.history.length === 0 ? (
-          <p className="mt-3 text-xs text-slate-400">No votes held yet.</p>
+          <p className="mt-3 text-xs text-slate-400">
+            {isRu ? "Голосований ещё не было." : "No votes held yet."}
+          </p>
         ) : (
           <div className="mt-3 space-y-2">
             {state.history.map((h) => (
@@ -180,7 +221,10 @@ export function AdminElectionPanel({ initialState }: { initialState: ElectionSta
               >
                 <div>
                   <p className="font-bold text-slate-900 dark:text-white">{h.title}</p>
-                  <p className="text-slate-500">Closed {formatDate(h.closed_at)} • Leader before: {h.current_leader}</p>
+                  <p suppressHydrationWarning className="text-slate-500">
+                    {isRu ? "Закрыто" : "Closed"} {formatDate(h.closed_at, lang)} •{" "}
+                    {isRu ? "Лидер до этого:" : "Leader before:"} {h.current_leader}
+                  </p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                   <Crown className="h-3.5 w-3.5" />

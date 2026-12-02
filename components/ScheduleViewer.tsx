@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -11,7 +11,7 @@ import {
   Plus,
   X,
 } from "lucide-react";
-import { ClassSchedule, SessionUser } from "@/types";
+import { ClassSchedule, DayOfWeek, SessionUser } from "@/types";
 import { DAYS_OF_WEEK, getCurrentDayOfWeek } from "@/lib/calculations";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -45,7 +45,10 @@ export function ScheduleViewer({
     [schedules, selectedId, activeDefault]
   );
 
-  const todayDay = useMemo(() => getCurrentDayOfWeek(), []);
+  const [todayDay, setTodayDay] = useState<DayOfWeek | null>(null);
+  useEffect(() => {
+    setTodayDay(getCurrentDayOfWeek());
+  }, []);
 
   const content = (
     <div className="space-y-6">

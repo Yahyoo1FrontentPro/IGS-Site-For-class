@@ -125,7 +125,21 @@ export async function PATCH(req: NextRequest) {
 
     if (isSupabaseAdminConfigured()) {
       const supabase = getSupabaseAdminClient();
-      await supabase.from("weeks").update({ is_active: false }).eq("is_active", true);
+      const { data: exists } = await supabase
+        .from("weeks")
+        .select("id")
+        .eq("id", weekId)
+        .maybeSingle();
+
+      if (!exists) {
+        return NextResponse.json({ error: "Week not found." }, { status: 404 });
+      }
+
+      await supabase
+        .from("weeks")
+        .update({ is_active: false })
+        .eq("is_active", true)
+        .neq("id", weekId);
 
       const { data: updated, error } = await supabase
         .from("weeks")

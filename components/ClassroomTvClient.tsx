@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -13,14 +14,23 @@ import {
   RefreshCw,
   Trophy,
 } from "lucide-react";
-import { HubDataset } from "@/types";
+import { DayOfWeek, HubDataset } from "@/types";
 import {
   calculateStudentLeaderboard,
   filterByWeek,
   getCurrentDayOfWeek,
 } from "@/lib/calculations";
-import { SoloRaceChart } from "@/components/TeamRaceChart";
 import { getPrizeForPlace } from "@/lib/prizes";
+
+const SoloRaceChart = dynamic(
+  () => import("@/components/TeamRaceChart").then((m) => m.SoloRaceChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[360px] w-full animate-pulse rounded-2xl bg-slate-800/60" />
+    ),
+  }
+);
 
 interface ClassroomTvClientProps {
   dataset: HubDataset;
@@ -40,8 +50,10 @@ export function ClassroomTvClient({ dataset }: ClassroomTvClientProps) {
   );
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [clockText, setClockText] = useState<string>("");
+  const [todayDay, setTodayDay] = useState<DayOfWeek | null>(null);
 
   useEffect(() => {
+    setTodayDay(getCurrentDayOfWeek());
     const updateClock = () => {
       setClockText(
         new Date().toLocaleTimeString("en-US", {
@@ -53,7 +65,9 @@ export function ClassroomTvClient({ dataset }: ClassroomTvClientProps) {
     updateClock();
     const clockInterval = window.setInterval(updateClock, 15000);
     const refreshInterval = window.setInterval(() => {
-      router.refresh();
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
     }, 20000);
 
     const onFullscreenChange = () => {
@@ -98,12 +112,13 @@ export function ClassroomTvClient({ dataset }: ClassroomTvClientProps) {
     [dataset.schedules]
   );
 
-  const todayDay = useMemo(() => getCurrentDayOfWeek(), []);
   const todayLessons = useMemo(
     () =>
-      (activeSchedule?.entries ?? [])
-        .filter((e) => e.day === todayDay)
-        .sort((a, b) => a.period - b.period),
+      todayDay
+        ? (activeSchedule?.entries ?? [])
+            .filter((e) => e.day === todayDay)
+            .sort((a, b) => a.period - b.period)
+        : [],
     [activeSchedule, todayDay]
   );
 

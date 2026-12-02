@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -48,7 +48,10 @@ export function RulesAndDutyClient({
   initialView = "all",
 }: RulesAndDutyClientProps) {
   const [view, setView] = useState<"all" | "rules" | "duty">(initialView);
-  const todayWeekday = useMemo(() => getTodayWeekdayName(), []);
+  const [todayWeekday, setTodayWeekday] = useState<string | null>(null);
+  useEffect(() => {
+    setTodayWeekday(getTodayWeekdayName());
+  }, []);
   const { lang, t } = useLanguage();
   const hideHeaderOnMobile = useHideOnMobileScroll();
 

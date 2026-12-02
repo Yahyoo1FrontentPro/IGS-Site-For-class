@@ -32,15 +32,23 @@ export function calculateStudentLeaderboard(
   pointLogs: PointLog[],
   filterSubjectId?: string
 ): StudentScoreRow[] {
-  const relevantLogs =
-    filterSubjectId && filterSubjectId !== "all"
-      ? pointLogs.filter((l) => l.subject_id === filterSubjectId)
-      : pointLogs;
+  const hasSubjectFilter = Boolean(filterSubjectId && filterSubjectId !== "all");
+  const logsByStudent = new Map<string, PointLog[]>();
+
+  for (const log of pointLogs) {
+    if (hasSubjectFilter && log.subject_id !== filterSubjectId) continue;
+    const list = logsByStudent.get(log.student_id);
+    if (list) {
+      list.push(log);
+    } else {
+      logsByStudent.set(log.student_id, [log]);
+    }
+  }
 
   const activeStudents = students.filter((s) => s.is_active);
 
   const rows: Omit<StudentScoreRow, "rank">[] = activeStudents.map((student) => {
-    const sLogs = relevantLogs.filter((l) => l.student_id === student.id);
+    const sLogs = logsByStudent.get(student.id) ?? [];
     let totalPoints = 0;
     let positivePoints = 0;
     let penaltyPoints = 0;
@@ -112,11 +120,35 @@ export function calculateSubjectChampions(
   pointLogs: PointLog[]
 ): SubjectChampion[] {
   const activeStudents = students.filter((s) => s.is_active);
+  const activeStudentMap = new Map(activeStudents.map((s) => [s.id, s]));
   const visibleSubjects = subjects.filter((sub) => !sub.is_hidden);
 
+  // Single pass O(M) aggregation by subject -> student
+  const statsBySubject = new Map<
+    string,
+    Map<string, { pts: number; aces: number; stars: number }>
+  >();
+
+  for (const log of pointLogs) {
+    if (!activeStudentMap.has(log.student_id)) continue;
+    let subMap = statsBySubject.get(log.subject_id);
+    if (!subMap) {
+      subMap = new Map();
+      statsBySubject.set(log.subject_id, subMap);
+    }
+    let entry = subMap.get(log.student_id);
+    if (!entry) {
+      entry = { pts: 0, aces: 0, stars: 0 };
+      subMap.set(log.student_id, entry);
+    }
+    entry.pts += log.points;
+    if (log.category === "Ace") entry.aces += 1;
+    else if (log.category === "Star") entry.stars += 1;
+  }
+
   return visibleSubjects.map((subject) => {
-    const subLogs = pointLogs.filter((l) => l.subject_id === subject.id);
-    if (subLogs.length === 0) {
+    const subMap = statsBySubject.get(subject.id);
+    if (!subMap || subMap.size === 0) {
       return {
         subject,
         student: null,
@@ -125,13 +157,12 @@ export function calculateSubjectChampions(
       };
     }
 
-    const totals = activeStudents.map((student) => {
-      const sLogs = subLogs.filter((l) => l.student_id === student.id);
-      const pts = sLogs.reduce((sum, l) => sum + l.points, 0);
-      const aces = sLogs.filter((l) => l.category === "Ace").length;
-      const stars = sLogs.filter((l) => l.category === "Star").length;
-      return { student, pts, aces, stars };
-    });
+    const totals = Array.from(subMap.entries()).map(([studentId, stat]) => ({
+      student: activeStudentMap.get(studentId)!,
+      pts: stat.pts,
+      aces: stat.aces,
+      stars: stat.stars,
+    }));
 
     totals.sort((a, b) => {
       if (b.pts !== a.pts) return b.pts - a.pts;
@@ -211,17 +242,27 @@ export function calculateMostImproved(
     };
   }
 
-  const currentLogs = allPointLogs.filter((l) => l.week_id === currentWeek.id);
-  const prevLogs = allPointLogs.filter((l) => l.week_id === prevWeek.id);
-  const activeStudents = students.filter((s) => s.is_active);
+  // Single pass O(M) accumulation for both current and previous weeks
+  const currentPtsByStudent = new Map<string, number>();
+  const prevPtsByStudent = new Map<string, number>();
+  for (const log of allPointLogs) {
+    if (log.week_id === currentWeek.id) {
+      currentPtsByStudent.set(
+        log.student_id,
+        (currentPtsByStudent.get(log.student_id) ?? 0) + log.points
+      );
+    } else if (log.week_id === prevWeek.id) {
+      prevPtsByStudent.set(
+        log.student_id,
+        (prevPtsByStudent.get(log.student_id) ?? 0) + log.points
+      );
+    }
+  }
 
+  const activeStudents = students.filter((s) => s.is_active);
   const comparisons = activeStudents.map((student) => {
-    const currentPoints = currentLogs
-      .filter((l) => l.student_id === student.id)
-      .reduce((s, l) => s + l.points, 0);
-    const previousPoints = prevLogs
-      .filter((l) => l.student_id === student.id)
-      .reduce((s, l) => s + l.points, 0);
+    const currentPoints = currentPtsByStudent.get(student.id) ?? 0;
+    const previousPoints = prevPtsByStudent.get(student.id) ?? 0;
     const delta = currentPoints - previousPoints;
     return { student, currentPoints, previousPoints, delta };
   });
@@ -264,7 +305,13 @@ export function buildActivityFeed(
   const subjectMap = new Map(subjects.map((sub) => [sub.id, sub]));
 
   return pointLogs
-    .map((log) => {
+    .map((log) => ({
+      log,
+      ts: Date.parse(log.created_at) || 0,
+    }))
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, limit)
+    .map(({ log }) => {
       const student = studentMap.get(log.student_id);
       const subject = subjectMap.get(log.subject_id);
 
@@ -278,9 +325,7 @@ export function buildActivityFeed(
         date: log.date,
         createdAt: log.created_at,
       };
-    })
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, limit);
+    });
 }
 
 export function getCurrentDayOfWeek(): DayOfWeek {
@@ -291,23 +336,26 @@ export function getCurrentDayOfWeek(): DayOfWeek {
   return "Monday";
 }
 
-export function formatShortDate(dateStr: string): string {
+export function formatShortDate(dateStr: string, lang: "en" | "ru" = "en"): string {
   if (!dateStr) return "";
   const [y, m, d] = dateStr.split("-").map(Number);
   if (!y || !m || !d) return dateStr;
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.toLocaleDateString("en-US", {
+  return dt.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-US", {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
   });
 }
 
-export function formatTimestampRelative(isoStr: string): string {
+export function formatTimestampRelative(
+  isoStr: string,
+  lang: "en" | "ru" = "en"
+): string {
   if (!isoStr) return "";
   const date = new Date(isoStr);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-US", {
+  return date.toLocaleString(lang === "ru" ? "ru-RU" : "en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

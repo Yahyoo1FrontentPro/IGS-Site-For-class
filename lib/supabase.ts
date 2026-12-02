@@ -56,30 +56,70 @@ export function isSupabaseAdminConfigured(): boolean {
   return Boolean(getEffectiveUrl() && getEffectiveServiceKey());
 }
 
+let cachedBrowserClient: { key: string; client: SupabaseClient } | null = null;
+let cachedServerReadClient: { key: string; client: SupabaseClient } | null = null;
+let cachedAdminClient: { key: string; client: SupabaseClient } | null = null;
+
 export function getSupabaseBrowserClient(): SupabaseClient | null {
-  return createClient(getEffectiveUrl(), getEffectiveAnonKey());
+  const url = getEffectiveUrl();
+  const anonKey = getEffectiveAnonKey();
+  const cacheKey = `${url}|${anonKey}`;
+  if (cachedBrowserClient?.key === cacheKey) {
+    return cachedBrowserClient.client;
+  }
+  const client = createClient(url, anonKey);
+  cachedBrowserClient = { key: cacheKey, client };
+  return client;
 }
 
 export function getSupabaseServerReadClient(): SupabaseClient | null {
-  return createClient(getEffectiveUrl(), getEffectiveAnonKey(), {
+  const url = getEffectiveUrl();
+  const anonKey = getEffectiveAnonKey();
+  const cacheKey = `${url}|${anonKey}`;
+  if (cachedServerReadClient?.key === cacheKey) {
+    return cachedServerReadClient.client;
+  }
+  const client = createClient(url, anonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
   });
+  cachedServerReadClient = { key: cacheKey, client };
+  return client;
 }
 
 export function getSupabaseAdminClient(): SupabaseClient {
-  return createClient(getEffectiveUrl(), getEffectiveServiceKey(), {
+  const url = getEffectiveUrl();
+  const serviceKey = getEffectiveServiceKey();
+  const cacheKey = `${url}|${serviceKey}`;
+  if (cachedAdminClient?.key === cacheKey) {
+    return cachedAdminClient.client;
+  }
+  const client = createClient(url, serviceKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
   });
+  cachedAdminClient = { key: cacheKey, client };
+  return client;
 }
 
-export async function fetchHubDataset(): Promise<HubDataset> {
+export interface FetchHubDatasetOptions {
+  includeScheduleImages?: boolean;
+  pointLogLimit?: number;
+}
+
+export async function fetchHubDataset(
+  options: FetchHubDatasetOptions = {}
+): Promise<HubDataset> {
   const client = getSupabaseAdminClient();
+  const includeScheduleImages = options.includeScheduleImages !== false;
+  const pointLogLimit = options.pointLogLimit ?? 5000;
+  const scheduleColumns = includeScheduleImages
+    ? "id, title, image_url, entries, is_active, created_at"
+    : "id, title, entries, is_active, created_at";
 
   try {
     const [studentsRes, subjectsRes, weeksRes, logsRes, schedulesRes] =
@@ -90,11 +130,11 @@ export async function fetchHubDataset(): Promise<HubDataset> {
           .order("name", { ascending: true }),
         client
           .from("subjects")
-          .select("*")
+          .select("id, name, award_title, is_duty_category, is_hidden, sort_order, created_at")
           .order("sort_order", { ascending: true }),
         client
           .from("weeks")
-          .select("*")
+          .select("id, week_number, name, start_date, end_date, is_active, created_at")
           .order("week_number", { ascending: true }),
         client
           .from("point_logs")
@@ -102,10 +142,10 @@ export async function fetchHubDataset(): Promise<HubDataset> {
             "id, student_id, subject_id, week_id, points, category, reason, date, created_at"
           )
           .order("created_at", { ascending: false })
-          .limit(5000),
+          .limit(pointLogLimit),
         client
           .from("schedules")
-          .select("*")
+          .select(scheduleColumns)
           .order("created_at", { ascending: false }),
       ]);
 
@@ -118,17 +158,21 @@ export async function fetchHubDataset(): Promise<HubDataset> {
 
     const parsedSchedules: ClassSchedule[] =
       !schedulesRes.error && schedulesRes.data
-        ? schedulesRes.data.map((row: Record<string, unknown>) => ({
-            id: String(row.id),
-            title: String(row.title ?? "Class Schedule"),
-            image_url:
-              typeof row.image_url === "string" ? row.image_url : null,
-            entries: Array.isArray(row.entries)
-              ? (row.entries as ClassSchedule["entries"])
-              : [],
-            is_active: Boolean(row.is_active),
-            created_at: String(row.created_at ?? ""),
-          }))
+        ? (schedulesRes.data as unknown as Record<string, unknown>[]).map(
+            (row) => ({
+              id: String(row.id),
+              title: String(row.title ?? "Class Schedule"),
+              image_url:
+                includeScheduleImages && typeof row.image_url === "string"
+                  ? row.image_url
+                  : null,
+              entries: Array.isArray(row.entries)
+                ? (row.entries as ClassSchedule["entries"])
+                : [],
+              is_active: Boolean(row.is_active),
+              created_at: String(row.created_at ?? ""),
+            })
+          )
         : getLocalHubDataset().schedules;
 
     return {
