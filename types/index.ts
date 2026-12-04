@@ -111,6 +111,9 @@ export interface ClassChatMessage {
 export interface Student {
   id: string;
   name: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  birth_date?: string | null;
   is_active: boolean;
   created_at: string;
 }

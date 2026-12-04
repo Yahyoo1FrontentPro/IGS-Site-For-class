@@ -54,6 +54,7 @@ import {
   Week,
 } from "@/types";
 import { DAYS_OF_WEEK, formatShortDate, getTodayDateISO } from "@/lib/calculations";
+import { formatBirthdayCompact, getStudentNameParts } from "@/lib/birthdays";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -155,7 +156,7 @@ export function AdminPanelClient({
   initialIncidents = [],
 }: AdminPanelClientProps) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const hideHeaderOnMobile = useHideOnMobileScroll();
 
   const [appUsers, setAppUsers] = useState<AppUserSummary[]>(initialAppUsers);
@@ -246,10 +247,14 @@ export function AdminPanelClient({
   const [creatingWeek, setCreatingWeek] = useState(false);
 
   // Management — Solo Students
-  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentLastName, setNewStudentLastName] = useState("");
+  const [newStudentFirstName, setNewStudentFirstName] = useState("");
+  const [newStudentBirthDate, setNewStudentBirthDate] = useState("");
   const [addingStudent, setAddingStudent] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
-  const [editingStudentName, setEditingStudentName] = useState("");
+  const [editingStudentLastName, setEditingStudentLastName] = useState("");
+  const [editingStudentFirstName, setEditingStudentFirstName] = useState("");
+  const [editingStudentBirthDate, setEditingStudentBirthDate] = useState("");
 
   // Management — Subjects
   const [newSubjectName, setNewSubjectName] = useState("");
@@ -734,13 +739,21 @@ export function AdminPanelClient({
 
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newStudentName.trim().length < 2) return;
+    const lastName = newStudentLastName.trim();
+    const firstName = newStudentFirstName.trim();
+    const fullName = [lastName, firstName].filter(Boolean).join(" ");
+    if (fullName.length < 2) return;
     setAddingStudent(true);
     try {
       const res = await fetch("/api/admin/students", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newStudentName.trim() }),
+        body: JSON.stringify({
+          lastName,
+          firstName,
+          name: fullName,
+          birthDate: newStudentBirthDate.trim() || null,
+        }),
       });
       const data = (await res.json()) as { student?: Student; error?: string };
       if (!res.ok || !data.student) {
@@ -754,7 +767,9 @@ export function AdminPanelClient({
       setStudents((prev) =>
         [...prev, data.student!].sort((a, b) => a.name.localeCompare(b.name))
       );
-      setNewStudentName("");
+      setNewStudentLastName("");
+      setNewStudentFirstName("");
+      setNewStudentBirthDate("");
       pushToast({
         title: `Added ${data.student.name}`,
         subtitle: "Account created with default password 12345678.",
@@ -768,7 +783,13 @@ export function AdminPanelClient({
 
   const handleUpdateStudent = async (
     studentId: string,
-    payload: { name?: string; isActive?: boolean }
+    payload: {
+      name?: string;
+      firstName?: string;
+      lastName?: string;
+      birthDate?: string | null;
+      isActive?: boolean;
+    }
   ) => {
     const res = await fetch("/api/admin/students", {
       method: "PATCH",
@@ -785,7 +806,9 @@ export function AdminPanelClient({
       return;
     }
     setStudents((prev) =>
-      prev.map((s) => (s.id === studentId ? data.student! : s))
+      prev
+        .map((s) => (s.id === studentId ? data.student! : s))
+        .sort((a, b) => a.name.localeCompare(b.name))
     );
     setEditingStudentId(null);
     pushToast({
@@ -1693,7 +1716,9 @@ export function AdminPanelClient({
                       MYP 3 Solo Students Roster ({students.filter((s) => s.is_active).length} Active)
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Add new classmates or edit names without losing score history.
+                      {lang === "ru"
+                        ? "Добавляйте учеников и редактируйте фамилию, имя и дату рождения без потери истории баллов."
+                        : "Add classmates or edit last name, first name, and birthday without losing score history."}
                     </p>
                   </div>
                 </div>
@@ -1705,10 +1730,25 @@ export function AdminPanelClient({
                   <input
                     type="text"
                     required
-                    value={newStudentName}
-                    onChange={(e) => setNewStudentName(e.target.value)}
-                    placeholder="New student name..."
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium dark:border-slate-700 dark:bg-navy-950 dark:text-white"
+                    value={newStudentLastName}
+                    onChange={(e) => setNewStudentLastName(e.target.value)}
+                    placeholder={lang === "ru" ? "Фамилия..." : "Last name..."}
+                    className="w-36 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium dark:border-slate-700 dark:bg-navy-950 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newStudentFirstName}
+                    onChange={(e) => setNewStudentFirstName(e.target.value)}
+                    placeholder={lang === "ru" ? "Имя..." : "First name..."}
+                    className="w-36 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium dark:border-slate-700 dark:bg-navy-950 dark:text-white"
+                  />
+                  <input
+                    type="date"
+                    aria-label="Birthday"
+                    value={newStudentBirthDate}
+                    onChange={(e) => setNewStudentBirthDate(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium dark:border-slate-700 dark:bg-navy-950 dark:text-white"
                   />
                   <button
                     type="submit"
@@ -1716,7 +1756,7 @@ export function AdminPanelClient({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-navy-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-navy-700 dark:bg-blue-600 dark:hover:bg-blue-500"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
-                    Add Student
+                    {lang === "ru" ? "Добавить" : "Add Student"}
                   </button>
                 </form>
               </div>
@@ -1724,6 +1764,7 @@ export function AdminPanelClient({
               <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {students.map((student) => {
                   const isEditing = editingStudentId === student.id;
+                  const parts = getStudentNameParts(student);
                   return (
                     <div
                       key={student.id}
@@ -1734,47 +1775,84 @@ export function AdminPanelClient({
                       }`}
                     >
                       {isEditing ? (
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={editingStudentName}
-                            onChange={(e) =>
-                              setEditingStudentName(e.target.value)
-                            }
-                            className="w-full rounded-lg border border-blue-400 bg-white px-2 py-1 text-xs font-bold dark:bg-navy-900 dark:text-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateStudent(student.id, {
-                                name: editingStudentName,
-                              })
-                            }
-                            className="rounded-lg bg-emerald-600 p-1.5 text-white"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingStudentId(null)}
-                            className="rounded-lg bg-slate-200 p-1.5 text-slate-700 dark:bg-navy-800 dark:text-slate-300"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={editingStudentLastName}
+                              onChange={(e) =>
+                                setEditingStudentLastName(e.target.value)
+                              }
+                              placeholder={lang === "ru" ? "Фамилия" : "Last name"}
+                              className="w-full rounded-lg border border-blue-400 bg-white px-2 py-1 text-xs font-bold dark:bg-navy-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              value={editingStudentFirstName}
+                              onChange={(e) =>
+                                setEditingStudentFirstName(e.target.value)
+                              }
+                              placeholder={lang === "ru" ? "Имя" : "First name"}
+                              className="w-full rounded-lg border border-blue-400 bg-white px-2 py-1 text-xs font-bold dark:bg-navy-900 dark:text-white"
+                            />
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="date"
+                              value={editingStudentBirthDate}
+                              onChange={(e) =>
+                                setEditingStudentBirthDate(e.target.value)
+                              }
+                              className="flex-1 rounded-lg border border-blue-400 bg-white px-2 py-1 text-xs font-medium dark:bg-navy-900 dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateStudent(student.id, {
+                                  lastName: editingStudentLastName.trim(),
+                                  firstName: editingStudentFirstName.trim(),
+                                  birthDate: editingStudentBirthDate.trim() || null,
+                                })
+                              }
+                              className="rounded-lg bg-emerald-600 p-1.5 text-white"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingStudentId(null)}
+                              className="rounded-lg bg-slate-200 p-1.5 text-slate-700 dark:bg-navy-800 dark:text-slate-300"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {student.name}
-                          </span>
-                          <div className="flex items-center gap-1">
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-slate-900 dark:text-white">
+                              {student.name}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              {student.birth_date
+                                ? `🎂 ${formatBirthdayCompact(student.birth_date, lang)}`
+                                : lang === "ru"
+                                ? "Дата рождения не указана"
+                                : "No birthday set"}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
                             <button
                               type="button"
                               onClick={() => {
                                 setEditingStudentId(student.id);
-                                setEditingStudentName(student.name);
+                                setEditingStudentLastName(parts.lastName);
+                                setEditingStudentFirstName(parts.firstName);
+                                setEditingStudentBirthDate(
+                                  student.birth_date ?? ""
+                                );
                               }}
-                              title="Rename student"
+                              title="Edit student details"
                               className="rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-navy-800"
                             >
                               <Edit3 className="h-3.5 w-3.5" />

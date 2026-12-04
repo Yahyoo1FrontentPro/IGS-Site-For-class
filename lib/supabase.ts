@@ -122,11 +122,11 @@ export async function fetchHubDataset(
     : "id, title, entries, is_active, created_at";
 
   try {
-    const [studentsRes, subjectsRes, weeksRes, logsRes, schedulesRes] =
+    const [studentsWithMetaRes, subjectsRes, weeksRes, logsRes, schedulesRes] =
       await Promise.all([
         client
           .from("students")
-          .select("id, name, is_active, created_at")
+          .select("id, name, first_name, last_name, birth_date, is_active, created_at")
           .order("name", { ascending: true }),
         client
           .from("subjects")
@@ -149,8 +149,20 @@ export async function fetchHubDataset(
           .order("created_at", { ascending: false }),
       ]);
 
+    // Graceful fallback if first_name/last_name/birth_date columns are not migrated yet
+    let studentsData = studentsWithMetaRes.data as Student[] | null;
+    let studentsError = studentsWithMetaRes.error;
+    if (studentsError) {
+      const legacyStudentsRes = await client
+        .from("students")
+        .select("id, name, is_active, created_at")
+        .order("name", { ascending: true });
+      studentsData = legacyStudentsRes.data as Student[] | null;
+      studentsError = legacyStudentsRes.error;
+    }
+
     const coreError =
-      studentsRes.error || subjectsRes.error || weeksRes.error || logsRes.error;
+      studentsError || subjectsRes.error || weeksRes.error || logsRes.error;
 
     if (coreError) {
       return getLocalHubDataset();
@@ -176,7 +188,7 @@ export async function fetchHubDataset(
         : getLocalHubDataset().schedules;
 
     return {
-      students: (studentsRes.data ?? []) as Student[],
+      students: (studentsData ?? []) as Student[],
       subjects: (subjectsRes.data ?? []) as Subject[],
       weeks: (weeksRes.data ?? []) as Week[],
       pointLogs: (logsRes.data ?? []) as PointLog[],

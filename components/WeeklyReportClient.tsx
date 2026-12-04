@@ -13,6 +13,7 @@ import {
   formatShortDate,
 } from "@/lib/calculations";
 import { WEEKLY_PRIZES } from "@/lib/prizes";
+import { formatBirthdayCompact } from "@/lib/birthdays";
 
 interface WeeklyReportClientProps {
   dataset: HubDataset;
@@ -292,7 +293,8 @@ export function WeeklyReportClient({
             <thead>
               <tr className="bg-slate-100 text-slate-700">
                 <th className="border border-slate-300 px-3 py-1.5">Rank</th>
-                <th className="border border-slate-300 px-3 py-1.5">Student Name</th>
+                <th className="border border-slate-300 px-3 py-1.5">Student (Last &amp; First Name)</th>
+                <th className="border border-slate-300 px-2.5 py-1.5">Birthday</th>
                 <th className="border border-slate-300 px-2 py-1.5 text-center">
                   Active (+1)
                 </th>
@@ -321,6 +323,11 @@ export function WeeklyReportClient({
                   </td>
                   <td className="border border-slate-300 px-3 py-1.5 font-bold">
                     {row.student.name}
+                  </td>
+                  <td className="border border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-600">
+                    {row.student.birth_date
+                      ? formatBirthdayCompact(row.student.birth_date, "en")
+                      : "—"}
                   </td>
                   <td className="border border-slate-300 px-2 py-1.5 text-center">
                     {row.activeCount || "—"}

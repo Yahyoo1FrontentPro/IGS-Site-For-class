@@ -91,7 +91,34 @@ CREATE TABLE IF NOT EXISTS public.class_chat_messages (
 CREATE INDEX IF NOT EXISTS idx_class_chat_created_at
   ON public.class_chat_messages(created_at DESC);
 
--- 7. Role Grants & Row Level Security
+-- 7. Student Full Names (Last Name + First Name) & Birthdays (v5)
+ALTER TABLE public.students
+  ADD COLUMN IF NOT EXISTS last_name TEXT,
+  ADD COLUMN IF NOT EXISTS first_name TEXT,
+  ADD COLUMN IF NOT EXISTS birth_date DATE;
+
+UPDATE public.students SET last_name = 'Akhmedov',       first_name = 'Oybek',        name = 'Akhmedov Oybek',            birth_date = '2013-08-31' WHERE name IN ('Oybek', 'Akhmedov Oybek');
+UPDATE public.students SET last_name = 'Bakhtiyorov',    first_name = 'Yahyo',        name = 'Bakhtiyorov Yahyo',         birth_date = '2014-06-17' WHERE name IN ('Yahyo', 'Bakhtiyorov Yahyo');
+UPDATE public.students SET last_name = 'Uzokov',         first_name = 'Saidakbar',    name = 'Uzokov Saidakbar',          birth_date = '2014-06-23' WHERE name IN ('Saidakbar', 'Uzokov Saidakbar');
+UPDATE public.students SET last_name = 'Alimjanov',      first_name = 'Zubayr',       name = 'Alimjanov Zubayr',          birth_date = '2013-08-05' WHERE name IN ('Zubayr', 'Alimjanov Zubayr');
+UPDATE public.students SET last_name = 'Iskandarov',     first_name = 'Azam',         name = 'Iskandarov Azam',           birth_date = '2013-12-20' WHERE name IN ('Azam', 'Iskandarov Azam');
+UPDATE public.students SET last_name = 'Shomansurov',    first_name = 'Javhar',       name = 'Shomansurov Javhar',        birth_date = '2013-05-17' WHERE name IN ('Javhar', 'Shomansurov Javhar');
+UPDATE public.students SET last_name = 'Mokhirov',       first_name = 'Ansoriddin',   name = 'Mokhirov Ansoriddin',       birth_date = '2013-08-15' WHERE name IN ('Ansor', 'Ansoriddin', 'Mokhirov Ansoriddin');
+UPDATE public.students SET last_name = 'Mukhammedova',   first_name = 'Diyora',       name = 'Mukhammedova Diyora',       birth_date = '2013-11-20' WHERE name IN ('Diyora', 'Mukhammedova Diyora');
+UPDATE public.students SET last_name = 'Mert',           first_name = 'Emirhan',      name = 'Mert Emirhan',              birth_date = '2013-12-10' WHERE name IN ('Emirhan', 'Mert Emirhan');
+UPDATE public.students SET last_name = 'Zokirov',        first_name = 'Abdulazim',    name = 'Zokirov Abdulazim',         birth_date = '2013-05-25' WHERE name IN ('Abdulazim', 'Zokirov Abdulazim');
+UPDATE public.students SET last_name = 'Zokirov',        first_name = 'Abdulmajid',   name = 'Zokirov Abdulmajid',        birth_date = '2013-08-07' WHERE name IN ('Abdulmajid', 'Zokirov Abdulmajid');
+UPDATE public.students SET last_name = 'Gayratkhodjaev', first_name = 'Akbarkhuja',   name = 'Gayratkhodjaev Akbarkhuja', birth_date = '2013-11-18' WHERE name IN ('Akbarhoja', 'Akbarkhuja', 'Gayratkhodjaev Akbarkhuja');
+UPDATE public.students SET last_name = 'Ismailov',       first_name = 'Jahongir',     name = 'Ismailov Jahongir',         birth_date = '2013-08-05' WHERE name IN ('Jahongir', 'Ismailov Jahongir');
+UPDATE public.students SET last_name = 'Ikramov',        first_name = 'Muhammadali',  name = 'Ikramov Muhammadali',       birth_date = '2013-11-28' WHERE name IN ('Muhammadali', 'Ikramov Muhammadali');
+UPDATE public.students SET last_name = 'Ravshanbekov',   first_name = 'Abdulqahhor',  name = 'Ravshanbekov Abdulqahhor',  birth_date = '2013-10-01' WHERE name IN ('Abdulqahhor', 'Ravshanbekov Abdulqahhor');
+UPDATE public.students SET last_name = 'Parpiboeva',     first_name = 'E''zoza',      name = 'Parpiboeva E''zoza',        birth_date = '2014-04-07' WHERE name IN ('E''zoza', 'Ezoza', 'Parpiboeva E''zoza');
+UPDATE public.students SET last_name = 'Khikmatova',     first_name = 'Yasmin',       name = 'Khikmatova Yasmin',         birth_date = '2014-04-07' WHERE name IN ('Yasmin', 'Yasmina', 'Khikmatova Yasmin');
+UPDATE public.students SET last_name = 'Tokhirjonova',   first_name = 'Fazliya',      name = 'Tokhirjonova Fazliya',      birth_date = '2013-06-14' WHERE name IN ('Fazliya', 'Tokhirjonova Fazliya');
+UPDATE public.students SET last_name = 'Hayat',          first_name = 'Sofiya',       name = 'Hayat Sofiya',              birth_date = '2013-12-31' WHERE name IN ('Sofiya', 'Hayat Sofiya');
+UPDATE public.students SET last_name = 'Abdurashidova',  first_name = 'Charos',       name = 'Abdurashidova Charos',      birth_date = '2014-01-30' WHERE name IN ('Charos', 'Abdurashidova Charos');
+
+-- 8. Role Grants & Row Level Security
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT SELECT ON public.homework_assignments, public.class_chat_messages TO anon, authenticated;
 REVOKE ALL ON public.absence_reports, public.roll_calls, public.lesson_incidents FROM anon, authenticated;

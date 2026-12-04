@@ -382,6 +382,27 @@ export const TRANSLATIONS = {
     chatLoginPrompt: "Log in with your student account to join the MYP 3 Class Chat.",
     chatSendError: "Could not send message. Please try again.",
     chatDeleteConfirm: "Delete this message from the class chat?",
+
+    // Class Birthdays & Roster Directory
+    bdayTitle: "MYP 3 Class Roster & Birthdays",
+    bdaySubtitle:
+      "Full student directory with last name, first name, birthday date, and birth year",
+    bdayUpcomingTitle: "Next Upcoming Birthdays",
+    bdayHappyToday: "Happy Birthday Today:",
+    bdayTodayBadge: "Today! 🎉",
+    bdayInDaysPrefix: "In",
+    bdayDaysShort: "d",
+    bdayTurns: "Turns",
+    bdaySortAlpha: "A–Z",
+    bdaySortUpcoming: "Upcoming",
+    bdaySortDate: "Birth Date",
+    bdaySearchPlaceholder: "Search last name, first name, month, or year...",
+    bdayAllYears: "All Years",
+    bdayColLastName: "Last Name",
+    bdayColFirstName: "First Name",
+    bdayColBirthday: "Birthday Date",
+    bdayColYear: "Year",
+    bdayColCountdown: "Next Birthday",
   },
   ru: {
     siteTitle: "International GoldStars School • Портал MYP 3",
@@ -764,6 +785,27 @@ export const TRANSLATIONS = {
     chatLoginPrompt: "Войди в свой аккаунт ученика, чтобы писать в общий чат MYP 3.",
     chatSendError: "Не удалось отправить сообщение. Попробуй ещё раз.",
     chatDeleteConfirm: "Удалить это сообщение из чата класса?",
+
+    // Class Birthdays & Roster Directory
+    bdayTitle: "Список класса MYP 3 и дни рождения",
+    bdaySubtitle:
+      "Полный список учеников: фамилия, имя, дата и год рождения",
+    bdayUpcomingTitle: "Ближайшие дни рождения",
+    bdayHappyToday: "С днём рождения сегодня:",
+    bdayTodayBadge: "Сегодня! 🎉",
+    bdayInDaysPrefix: "Через",
+    bdayDaysShort: "дн.",
+    bdayTurns: "Исполнится",
+    bdaySortAlpha: "А–Я",
+    bdaySortUpcoming: "Ближайшие",
+    bdaySortDate: "По дате",
+    bdaySearchPlaceholder: "Поиск по фамилии, имени, месяцу или году...",
+    bdayAllYears: "Все годы",
+    bdayColLastName: "Фамилия",
+    bdayColFirstName: "Имя",
+    bdayColBirthday: "Дата рождения",
+    bdayColYear: "Год",
+    bdayColCountdown: "До ДР",
   },
 } as const;
 

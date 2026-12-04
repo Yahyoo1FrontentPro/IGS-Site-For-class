@@ -161,6 +161,19 @@ function buildLiveClassContext(input: {
       );
     }
 
+    if (input.dataset.students.length > 0) {
+      const rosterLines = input.dataset.students
+        .map((s) => {
+          const full =
+            s.last_name && s.first_name
+              ? `${s.last_name} ${s.first_name}`
+              : s.name;
+          return s.birth_date ? `${full} (Born: ${s.birth_date})` : full;
+        })
+        .join(", ");
+      parts.push(`MYP 3 CLASS ROSTER & BIRTHDAYS:\n${rosterLines}`);
+    }
+
     const activeSchedule =
       input.dataset.schedules.find((s) => s.is_active) ??
       input.dataset.schedules[0];

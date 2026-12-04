@@ -50,6 +50,8 @@ import {
 import { WEEKLY_PRIZES, getPrizeForPlace } from "@/lib/prizes";
 import { ScheduleViewer } from "@/components/ScheduleViewer";
 import { LeaderElectionCard } from "@/components/LeaderElectionCard";
+import { ClassBirthdaysSection } from "@/components/ClassBirthdaysSection";
+import { formatBirthdayCompact } from "@/lib/birthdays";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -118,8 +120,12 @@ export function PublicDashboardClient({
           );
     const trimmedQuery = searchQuery.trim().toLowerCase();
     if (!trimmedQuery) return base;
-    return base.filter((row) =>
-      row.student.name.toLowerCase().includes(trimmedQuery)
+    return base.filter(
+      (row) =>
+        row.student.name.toLowerCase().includes(trimmedQuery) ||
+        (row.student.last_name ?? "").toLowerCase().includes(trimmedQuery) ||
+        (row.student.first_name ?? "").toLowerCase().includes(trimmedQuery) ||
+        (row.student.birth_date ?? "").includes(trimmedQuery)
     );
   }, [
     overallLeaderboard,
@@ -875,8 +881,15 @@ export function PublicDashboardClient({
                             #{row.rank}
                           </span>
                         </td>
-                        <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                          {row.student.name}
+                        <td className="py-3 px-3">
+                          <div className="font-bold text-slate-900 dark:text-white">
+                            {row.student.name}
+                          </div>
+                          {row.student.birth_date && (
+                            <div className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              🎂 {formatBirthdayCompact(row.student.birth_date, lang)}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
@@ -1013,6 +1026,9 @@ export function PublicDashboardClient({
             </div>
           </section>
         </div>
+
+        {/* SECTION 5: MYP 3 CLASS ROSTER & BIRTHDAYS */}
+        <ClassBirthdaysSection students={dataset.students} />
       </main>
 
       <footer className="mt-12 border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-navy-900 dark:text-slate-400">
